@@ -20,6 +20,9 @@ public class AdvanceReceiptPrintDto
 
     public decimal Amount { get; set; }
 
+    /// <summary>True for an advance refund voucher: Amount was paid to the customer.</summary>
+    public bool IsRefund { get; set; }
+
     public string? Notes { get; set; }
 
     public string? CustomerName { get; set; }
@@ -38,6 +41,12 @@ public class AdvanceReceiptPrintDto
 
     /// <summary>Total received into the account up to and including this receipt.</summary>
     public decimal TotalReceivedToDate { get; set; }
+
+    /// <summary>Advance used against invoices up to and including this voucher.</summary>
+    public decimal UtilisedToDate { get; set; }
+
+    /// <summary>Advance refunded by earlier vouchers, not counting this one.</summary>
+    public decimal RefundedBefore { get; set; }
 
     // Weight schemes
 

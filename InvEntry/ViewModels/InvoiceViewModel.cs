@@ -1791,13 +1791,87 @@ public partial class InvoiceViewModel : ObservableObject
 
 
         // ==========================================================
-        // 4. START NEXT INVOICE
+        // 4. LEFTOVER ADVANCE - SEPARATE OPERATION
+        // ==========================================================
+
+        await OfferAdvanceRefundAsync(settlement);
+
+
+        // ==========================================================
+        // 5. START NEXT INVOICE
         // Preview either completed normally or could not be opened.
         // The completed invoice must not remain editable.
         // ==========================================================
 
         ResetInvoice();
     
+    }
+
+    /// <summary>
+    /// The invoice is already finalised here: offers to pay back what is left in
+    /// the advance accounts it used. A problem here never affects the invoice.
+    /// </summary>
+    private async Task OfferAdvanceRefundAsync(
+        InvoiceSettlementViewModel settlement)
+    {
+        var usedAccounts = settlement.UsedAdvanceAccountGkeys;
+
+        if (usedAccounts.Count == 0 || Header.CustGkey is not int customerGkey)
+            return;
+
+        try
+        {
+            var advanceAccountService =
+                _serviceProvider.GetRequiredService<IAdvanceAccountService>();
+
+            var leftover =
+                (await advanceAccountService.GetAvailableAccounts(customerGkey))
+                .Where(x => usedAccounts.Contains(x.AdvanceAccountGkey))
+                .ToList();
+
+            if (leftover.Count == 0)
+                return;
+
+            var result = _messageBoxService.ShowMessage(
+                $"Rs. {leftover.Sum(x => x.BalanceAmount):N2} of advance is left in " +
+                $"{string.Join(", ", leftover.Select(x => x.AccountNbr))}.\n\n" +
+                "Refund it to the customer now?",
+                "Advance Balance",
+                MessageButton.YesNo,
+                MessageIcon.Question,
+                MessageResult.No);
+
+            if (result != MessageResult.Yes)
+                return;
+
+            var refundViewModel =
+                _serviceProvider.GetRequiredService<AdvanceRefundViewModel>();
+
+            await refundViewModel.LoadForCustomerAsync(
+                customerGkey,
+                CustName,
+                Header.CustMobile,
+                leftover[0].AdvanceAccountGkey);
+
+            new global::InvEntry.Views.AdvanceRefundWindow(refundViewModel)
+            {
+                Owner = Application.Current.MainWindow
+            }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(
+                ex,
+                "Leftover advance could not be offered for refund. Customer={CustomerGkey}",
+                customerGkey);
+
+            _messageBoxService.ShowMessage(
+                "The invoice is finalised, but the leftover advance could not be checked. " +
+                "Use the Advance Refund screen if money is to be returned.\n\n" + ex.Message,
+                "Advance Balance",
+                MessageButton.OK,
+                MessageIcon.Warning);
+        }
     }
 
     private void MarkDraftAsModified()

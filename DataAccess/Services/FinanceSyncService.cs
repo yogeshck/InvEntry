@@ -122,6 +122,61 @@ public sealed class FinanceSyncService
         return FinanceQueueResult.Queued;
     }
 
+    public const string AdvanceSourceType = "ADVANCE";
+
+    public static string AdvanceEventId(int voucherGkey) =>
+        $"VOUCHER-{voucherGkey}-ADVANCE";
+
+    /// <summary>
+    /// Queues money received into, or paid back from, a customer's advance or RD
+    /// account. Call it inside the transaction that saves the voucher, so the money
+    /// can never be in InvEntry but missing from finance.
+    /// </summary>
+    public async Task<FinanceQueueResult> QueueAdvanceSyncAsync(
+        int voucherGkey,
+        int orgGkey,
+        int locationGkey,
+        CancellationToken cancellationToken = default)
+    {
+        var sourceEventId = AdvanceEventId(voucherGkey);
+        var alreadyQueued = await _context.FinanceSyncOutboxes.AnyAsync(
+            x => x.SourceEventId == sourceEventId, cancellationToken);
+        if (alreadyQueued) return FinanceQueueResult.AlreadyQueued;
+
+        var payload = await _payloadBuilder.BuildAdvanceAsync(
+            voucherGkey, orgGkey, locationGkey, cancellationToken);
+        if (payload is null) return FinanceQueueResult.NotRequired;
+
+        _context.FinanceSyncOutboxes.Add(new FinanceSyncOutbox
+        {
+            EventType = "FINANCIAL_DOCUMENT",
+            SourceType = AdvanceSourceType,
+            SourceGkey = voucherGkey,
+            SourceEventId = sourceEventId,
+            DocumentNo = payload.DocumentNo,
+            DocumentDate = payload.DocumentDate.ToDateTime(TimeOnly.MinValue),
+            Payload = JsonSerializer.Serialize(payload, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            }),
+            Status = Pending,
+            RetryCount = 0,
+            CreatedOn = DateTime.Now
+        });
+        await _context.SaveChangesAsync(cancellationToken);
+        return FinanceQueueResult.Queued;
+    }
+
+    /// <summary>True once the voucher has been queued for, or sent to, FinanceTracker.</summary>
+    public async Task<bool> HasAdvanceEventAsync(
+        int voucherGkey,
+        CancellationToken cancellationToken = default)
+    {
+        var sourceEventId = AdvanceEventId(voucherGkey);
+        return await _context.FinanceSyncOutboxes.AnyAsync(
+            x => x.SourceEventId == sourceEventId, cancellationToken);
+    }
+
     public async Task<FinanceRemoteEventState> GetRemoteEventStateAsync(
         int orgGkey,
         string sourceEventId,
@@ -295,9 +350,14 @@ public sealed class FinanceSyncService
                 item.Payload,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             if (storedPayload?.Movements == null || storedPayload.Movements.Count == 0)
+                storedPayload = await RebuildInvoicePayloadAsync(item, storedPayload, cancellationToken);
+
+            if (storedPayload?.Movements == null || storedPayload.Movements.Count == 0)
             {
                 item.Status = BusinessError;
-                item.LastError = "No receipt, refund, credit or old-metal voucher that FinanceTracker can post was found on this invoice. Review its vouchers in InvEntry.";
+                item.LastError = string.Equals(item.SourceType, AdvanceSourceType, StringComparison.OrdinalIgnoreCase)
+                    ? "This advance voucher's payment mode is not one FinanceTracker can post. Review the voucher in InvEntry."
+                    : "No receipt, refund, credit, old-metal or advance / RD voucher that FinanceTracker can post was found on this invoice. Review its vouchers in InvEntry.";
                 return false;
             }
             if (item.Status == Uncertain)
@@ -335,6 +395,43 @@ public sealed class FinanceSyncService
             item.LastError = Truncate(ex.Message, 800);
             return false;
         }
+    }
+
+    /// <summary>
+    /// An invoice event saved with nothing to post may have become postable since
+    /// (an earlier version left out invoices settled only by advance or RD).
+    /// FinanceTracker reads the vouchers itself, so only the stored payload is stale.
+    /// </summary>
+    private async Task<FinanceDocumentPayload?> RebuildInvoicePayloadAsync(
+        FinanceSyncOutbox item,
+        FinanceDocumentPayload? storedPayload,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(item.SourceType, "INVOICE", StringComparison.OrdinalIgnoreCase) ||
+            storedPayload is null)
+        {
+            return storedPayload;
+        }
+
+        FinanceDocumentPayload rebuilt;
+        try
+        {
+            rebuilt = await _payloadBuilder.BuildAsync((int)item.SourceGkey,
+                storedPayload.OrgGkey, storedPayload.LocationGkey, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            return storedPayload;
+        }
+
+        if (rebuilt.Movements.Count == 0)
+            return storedPayload;
+
+        item.Payload = JsonSerializer.Serialize(rebuilt, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+        return rebuilt;
     }
 
     private async Task<ReconciliationResult> ReconcileAsync(

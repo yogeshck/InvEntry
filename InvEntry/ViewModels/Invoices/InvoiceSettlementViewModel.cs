@@ -376,6 +376,18 @@ public partial class InvoiceSettlementViewModel : ObservableObject
             .Sum(x => x.Amount);
 
 
+    /// <summary>
+    /// Advance accounts used by this settlement; any balance left in them can
+    /// be refunded once the invoice is finalised.
+    /// </summary>
+    public IReadOnlyList<int> UsedAdvanceAccountGkeys =>
+        Receipts
+            .Where(x => IsAdvanceAdjustmentMode(x.PaymentMode) && x.AdvanceAccountGkey is not null)
+            .Select(x => x.AdvanceAccountGkey!.Value)
+            .Distinct()
+            .ToList();
+
+
     public decimal SettlementRdAdjustment =>
         Receipts
             .Where(x => IsRdAdjustmentMode(x.PaymentMode))
@@ -1102,6 +1114,12 @@ public partial class InvoiceSettlementViewModel : ObservableObject
                 ValidationMessage =
                     $"Receipt exceeds the amount receivable by " +
                     $"{Math.Abs(ReceivableBalance):N2}.";
+
+                if (SettlementAdvanceAdjustment > 0M)
+                {
+                    ValidationMessage +=
+                        " Adjust only the invoice amount; leftover advance can be refunded after finalising.";
+                }
 
                 return;
             }

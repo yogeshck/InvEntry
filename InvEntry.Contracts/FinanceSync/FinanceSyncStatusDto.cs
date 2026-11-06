@@ -54,7 +54,7 @@ public sealed class FinanceSyncAttentionItemDto
 {
     public long EventId { get; set; }
 
-    /// <summary>Invoice or Collection.</summary>
+    /// <summary>Invoice, Collection or Advance / RD.</summary>
     public string Kind { get; set; } = string.Empty;
 
     public string DocumentNo { get; set; } = string.Empty;

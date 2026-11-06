@@ -37,7 +37,9 @@ public interface IFinanceDocumentPoster
 /// instead of failing. It therefore never blocks invoice finalisation, and
 /// this poster passes only the invoice identity.
 /// A COLLECTION document (money received against a finalised invoice later)
-/// goes to <c>usp_SyncInvEntryCollection</c> with its voucher gkey instead.
+/// goes to <c>usp_SyncInvEntryCollection</c> with its voucher gkey instead, and an
+/// ADVANCE document (money into or out of a customer's advance or RD account) to
+/// <c>usp_SyncInvEntryAdvance</c>.
 /// </remarks>
 internal sealed class FinanceDocumentPoster(MijmsContext context)
     : IFinanceDocumentPoster
@@ -52,20 +54,26 @@ internal sealed class FinanceDocumentPoster(MijmsContext context)
         var isCollection = string.Equals(payload.DocumentType,
             FinanceInvoicePayloadBuilder.CollectionDocumentType, StringComparison.OrdinalIgnoreCase);
 
+        var isAdvance = string.Equals(payload.DocumentType,
+            FinanceInvoicePayloadBuilder.AdvanceDocumentType, StringComparison.OrdinalIgnoreCase);
+        var isVoucherDocument = isCollection || isAdvance;
+
         var invoiceNumber = payload.SourceDocumentNo ?? payload.DocumentNo;
         if (string.IsNullOrWhiteSpace(invoiceNumber))
             return new(FinancePostingOutcome.BusinessRejected,
                 "The financial document has no invoice number to synchronize.");
 
         int voucherGkey = 0;
-        if (isCollection &&
+        if (isVoucherDocument &&
             !int.TryParse(payload.Movements.FirstOrDefault()?.SourceReference, out voucherGkey))
             return new(FinancePostingOutcome.BusinessRejected,
-                "The collection has no InvEntry voucher to synchronize.");
+                "The document has no InvEntry voucher to synchronize.");
 
-        var procedure = isCollection
-            ? "FinanceTracker.dbo.usp_SyncInvEntryCollection"
-            : "FinanceTracker.dbo.usp_SyncInvEntryInvoice";
+        var procedure = isAdvance
+            ? "FinanceTracker.dbo.usp_SyncInvEntryAdvance"
+            : isCollection
+                ? "FinanceTracker.dbo.usp_SyncInvEntryCollection"
+                : "FinanceTracker.dbo.usp_SyncInvEntryInvoice";
 
         var connection = context.Database.GetDbConnection();
         var closeConnection = connection.State != ConnectionState.Open;
@@ -79,7 +87,7 @@ internal sealed class FinanceDocumentPoster(MijmsContext context)
             command.CommandText = procedure;
             SetCurrentTransaction(command);
 
-            if (isCollection)
+            if (isVoucherDocument)
                 Add(command, "@VoucherGkey", voucherGkey);
             else
                 Add(command, "@InvoiceNumber", invoiceNumber);
@@ -106,9 +114,9 @@ internal sealed class FinanceDocumentPoster(MijmsContext context)
                 : new(FinancePostingOutcome.Unavailable,
                     $"Unexpected result from {procedure}: {result ?? "<none>"}.");
         }
-        catch (DbException) when (isCollection)
+        catch (DbException) when (isVoucherDocument)
         {
-            // The invoice posting log is per invoice; a collection's error stays on its event.
+            // The invoice posting log is per invoice; a voucher's error stays on its event.
             throw;
         }
         catch (DbException ex)

@@ -465,6 +465,16 @@ public sealed class InvoiceLineValidationTests
             InvEntry.Contracts.Advances.AdvanceReceiptRequest request,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+        public Task RecordOrderReceiptAsync(CustomerOrder order, Voucher voucher,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool> HasLedgerEntryAsync(int voucherGkey,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<InvEntry.Contracts.Advances.AdvanceRefundResponse> CreateRefundAsync(
+            InvEntry.Contracts.Advances.AdvanceRefundRequest request,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<InvEntry.Contracts.Advances.AdvanceReceiptPrintDto?> GetReceiptPrintAsync(
             int voucherGkey,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

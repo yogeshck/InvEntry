@@ -17,9 +17,34 @@ public interface IAdvanceAccountService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Print data of an advance / RD receipt voucher, with balances and
-    /// installments as they stood right after it. Null when the voucher is not
-    /// an advance / RD receipt.
+    /// Pays unused advance money back to the customer: the payment VOUCHER, the
+    /// ADVANCE_LEDGER REFUND row and the balance, in one transaction. RD (scheme)
+    /// accounts are not refunded here. A retry with the same ClientRequestId
+    /// returns the original refund.
+    /// </summary>
+    Task<AdvanceRefundResponse> CreateRefundAsync(
+        AdvanceRefundRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Credits the order's ORDER advance account (opened on its first receipt) with
+    /// an already saved order receipt voucher, so billing can adjust it. Must run
+    /// inside the caller's order transaction. Safe to call twice for one voucher.
+    /// </summary>
+    Task RecordOrderReceiptAsync(
+        CustomerOrder order,
+        Voucher voucher,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>True when the voucher's money is already in an advance account.</summary>
+    Task<bool> HasLedgerEntryAsync(
+        int voucherGkey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Print data of an advance / RD receipt or advance refund voucher, with
+    /// balances and installments as they stood right after it. Null when the
+    /// voucher is neither.
     /// </summary>
     Task<AdvanceReceiptPrintDto?> GetReceiptPrintAsync(
         int voucherGkey,

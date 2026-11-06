@@ -201,6 +201,7 @@ public sealed class Bootstrapper
                  .AddTallyService()
                  .AddSingleton<BarCodeTagListViewModel>()
                  .AddSingleton<CashReceiptViewModel>()
+                 .AddTransient<AdvanceRefundViewModel>()
                  .AddSingleton<SchemePlanViewModel>()
                  .AddSingleton<SchemeEnrollmentViewModel>()
                  .AddSingleton<RdDuesViewModel>()

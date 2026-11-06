@@ -26,7 +26,8 @@ public sealed class FinanceSyncStatusService
     [
         ("SALES_RECEIPT", "IN"), ("REFUND", "OUT"), ("CREDIT_SALE", "IN"),
         ("ADVANCE_ADJ", "IN"), ("RD_ADJ", "IN"), ("CREDIT_COLLECTION", "IN"),
-        ("CREDIT_WRITE_OFF", "IN")
+        ("CREDIT_WRITE_OFF", "IN"), ("ADVANCE RECEIPT", "IN"), ("RD RECEIPT", "IN"),
+        ("ADVANCE_REFUND", "OUT")
     ];
 
     private readonly MijmsContext _context;
@@ -314,7 +315,10 @@ public sealed class FinanceSyncStatusService
     {
         EventId = row.Gkey,
         Kind = string.Equals(row.SourceType, "COLLECTION", StringComparison.OrdinalIgnoreCase)
-            ? "Collection" : "Invoice",
+            ? "Collection"
+            : string.Equals(row.SourceType, FinanceSyncService.AdvanceSourceType, StringComparison.OrdinalIgnoreCase)
+                ? "Advance / RD"
+                : "Invoice",
         DocumentNo = row.DocumentNo ?? row.SourceEventId,
         DocumentDate = row.DocumentDate,
         Amount = Amount(row.Payload),

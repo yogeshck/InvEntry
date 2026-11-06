@@ -1,6 +1,9 @@
 ﻿using DataAccess.Models;
 using DataAccess.Repository;
+using DataAccess.Services;
+using DataAccess.Services.Advances;
 using InvEntry.Contracts.CustomerOrders;
+using Microsoft.Extensions.Options;
 using System.Linq;
 using System.Threading;
 
@@ -16,6 +19,9 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
     private readonly IRepositoryBase<VoucherType> _voucherTypeRepository;
     private readonly IRepositoryBase<OldMetalTransaction> _oldMetalRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly FinanceSyncService? _financeSyncService;
+    private readonly FinanceSyncOptions? _financeSyncOptions;
+    private readonly IAdvanceAccountService? _advanceAccountService;
 
     public CustomerOrderWorkflow(
         IRepositoryBase<CustomerOrder> orderRepository,
@@ -23,8 +29,14 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
         IRepositoryBase<OldMetalTransaction> oldMetalRepository,
         IRepositoryBase<Voucher> voucherRepository,
         IRepositoryBase<VoucherType> voucherTypeRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        FinanceSyncService? financeSyncService = null,
+        IOptions<FinanceSyncOptions>? financeSyncOptions = null,
+        IAdvanceAccountService? advanceAccountService = null)
     {
+        _advanceAccountService = advanceAccountService;
+        _financeSyncService = financeSyncService;
+        _financeSyncOptions = financeSyncOptions?.Value;
         _orderRepository = orderRepository;
         _lineRepository = lineRepository;
         _oldMetalRepository = oldMetalRepository;
@@ -89,7 +101,7 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
             // ------------------------------------------------
             // Voucher 
             // ------------------------------------------------
-            await SyncReceiptsAsync(
+            var newReceipts = await SyncReceiptsAsync(
                 savedOrder,
                 request.Receipts,
                 cancellationToken);
@@ -98,6 +110,29 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
             // Save everything together
             // ------------------------------------------------
             await _unitOfWork.SaveChangesAsync(
+                cancellationToken);
+
+            // ------------------------------------------------
+            // The advance balance billing adjusts. Same transaction:
+            // a receipt can never exist without its balance.
+            // ------------------------------------------------
+            if (_advanceAccountService is not null)
+            {
+                foreach (var receipt in newReceipts)
+                {
+                    await _advanceAccountService.RecordOrderReceiptAsync(
+                        savedOrder,
+                        receipt,
+                        cancellationToken);
+                }
+            }
+
+            // ------------------------------------------------
+            // Saved in the same transaction: the money can never
+            // be in InvEntry but missing from FinanceTracker.
+            // ------------------------------------------------
+            await QueueFinanceSyncAsync(
+                newReceipts,
                 cancellationToken);
 
             await transaction.CommitAsync(
@@ -312,7 +347,7 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
             existing);
     }
 
-    private async Task SyncReceiptsAsync(
+    private async Task<List<Voucher>> SyncReceiptsAsync(
     CustomerOrder order,
     IReadOnlyCollection<CustomerOrderReceiptSaveModel> incomingReceipts,
     CancellationToken cancellationToken)
@@ -323,22 +358,44 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
                      x.RefDocNbr == order.OrderNbr))
             .ToList();
 
+        var newReceipts = new List<Voucher>();
+
         foreach (var incoming in incomingReceipts)
         {
             if (incoming.Gkey <= 0)
             {
-                await AddNewReceiptAsync(
+                newReceipts.Add(await AddNewReceiptAsync(
                     order,
                     incoming,
-                    cancellationToken);
+                    cancellationToken));
             }
             else
             {
-                UpdateExistingReceipt(
+                await UpdateExistingReceiptAsync(
                     order,
                     existingReceipts,
-                    incoming);
+                    incoming,
+                    cancellationToken);
             }
+        }
+
+        return newReceipts;
+    }
+
+    private async Task QueueFinanceSyncAsync(
+        IEnumerable<Voucher> newReceipts,
+        CancellationToken cancellationToken)
+    {
+        if (_financeSyncService is null || _financeSyncOptions is not { Enabled: true })
+            return;
+
+        foreach (var receipt in newReceipts)
+        {
+            await _financeSyncService.QueueAdvanceSyncAsync(
+                receipt.Gkey,
+                _financeSyncOptions.OrgGkey,
+                _financeSyncOptions.LocationGkey,
+                cancellationToken);
         }
     }
 
@@ -378,10 +435,11 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
             source.FundTransferDate;
     }
 
-    private static void UpdateExistingReceipt(
+    private async Task UpdateExistingReceiptAsync(
     CustomerOrder order,
     IEnumerable<Voucher> existingReceipts,
-    CustomerOrderReceiptSaveModel source)
+    CustomerOrderReceiptSaveModel source,
+    CancellationToken cancellationToken)
     {
         var existing =
             existingReceipts.FirstOrDefault(
@@ -394,9 +452,47 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
                 $"customer order '{order.OrderNbr}'.");
         }
 
+        var moneyChanged =
+            source.TransAmount != existing.TransAmount ||
+            !string.Equals(
+                source.Mode?.Trim(),
+                existing.Mode?.Trim(),
+                StringComparison.OrdinalIgnoreCase);
+
+        if (moneyChanged &&
+            _financeSyncService is not null &&
+            await _financeSyncService.HasAdvanceEventAsync(existing.Gkey, cancellationToken))
+        {
+            throw new InvalidOperationException(
+                $"Receipt {existing.VoucherNbr} has gone to FinanceTracker, so its " +
+                "amount and mode cannot be changed here.");
+        }
+
+        if (moneyChanged &&
+            _advanceAccountService is not null &&
+            await _advanceAccountService.HasLedgerEntryAsync(existing.Gkey, cancellationToken))
+        {
+            throw new InvalidOperationException(
+                $"Receipt {existing.VoucherNbr} is in the customer's advance balance, so its " +
+                "amount and mode cannot be changed here.");
+        }
+
+        // The client re-sends saved receipts without these: a save must not erase them.
+        var voucherDate = existing.VoucherDate;
+        var transDate = existing.TransDate;
+        var transDesc = existing.TransDesc;
+        var fromLedger = existing.FromLedgerGkey;
+        var toLedger = existing.ToLedgerGkey;
+
         MapReceipt(
             source,
             existing);
+
+        existing.VoucherDate = source.VoucherDate ?? voucherDate;
+        existing.TransDate = source.TransDate ?? transDate;
+        existing.TransDesc = source.TransDesc ?? transDesc;
+        existing.FromLedgerGkey = source.FromLedgerGkey ?? fromLedger;
+        existing.ToLedgerGkey = source.ToLedgerGkey ?? toLedger;
 
         existing.CustomerGkey =
             order.CustGkey;
@@ -441,7 +537,7 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
             $"{prefix}{nextNumber.ToString($"D{length}")}";
     }
 
-    private async Task AddNewReceiptAsync(
+    private async Task<Voucher> AddNewReceiptAsync(
                             CustomerOrder order,
                             CustomerOrderReceiptSaveModel source,
                             CancellationToken cancellationToken)
@@ -490,6 +586,8 @@ public sealed class CustomerOrderWorkflow : ICustomerOrderWorkflow
                 cancellationToken);
 
         _voucherRepository.Add(entity);
+
+        return entity;
     }
 
     private async Task<int> GenerateVoucherSequenceAsync(

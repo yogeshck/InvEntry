@@ -4,6 +4,7 @@ using InvEntry.Contracts.Advances;
 using InvEntry.Contracts.Invoices;
 using InvEntry.Contracts.Schemes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace DataAccess.Services.Advances;
 
@@ -18,6 +19,8 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
 {
     public const string AdvanceAdjMode = "Advance Adj";
     public const string RdAdjMode = "RD Adj";
+    public const string CreditMode = "Credit";
+    public const string DiscountMode = "Discount";
 
     public const int AdvanceLedgerAccountCode = 1000;
     public const int RdLedgerAccountCode = 3000;
@@ -27,6 +30,7 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
 
     public const string AccountTypeOpen = "OPEN";
     public const string AccountTypeScheme = "SCHEME";
+    public const string AccountTypeOrder = "ORDER";
     public const string StatusActive = "ACTIVE";
 
     private const string ReceiptVoucherTransType = "Receipt";
@@ -34,19 +38,49 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
     private readonly MijmsContext _context;
     private readonly IVoucherNumberService _voucherNumberService;
     private readonly IAuditIdentityProvider _auditIdentityProvider;
+    private readonly FinanceSyncService? _financeSyncService;
+    private readonly FinanceSyncOptions? _financeSyncOptions;
 
     public AdvanceAccountService(
         MijmsContext context,
         IVoucherNumberService voucherNumberService,
-        IAuditIdentityProvider auditIdentityProvider)
+        IAuditIdentityProvider auditIdentityProvider,
+        FinanceSyncService? financeSyncService = null,
+        IOptions<FinanceSyncOptions>? financeSyncOptions = null)
     {
         _context = context;
         _voucherNumberService = voucherNumberService;
         _auditIdentityProvider = auditIdentityProvider;
+        _financeSyncService = financeSyncService;
+        _financeSyncOptions = financeSyncOptions?.Value;
+    }
+
+    /// <summary>
+    /// Saved in the voucher's transaction: the money can never be in InvEntry
+    /// but missing from FinanceTracker.
+    /// </summary>
+    private async Task QueueFinanceSyncAsync(
+        int voucherGkey,
+        CancellationToken cancellationToken)
+    {
+        if (_financeSyncService is null || _financeSyncOptions is not { Enabled: true })
+            return;
+
+        await _financeSyncService.QueueAdvanceSyncAsync(
+            voucherGkey,
+            _financeSyncOptions.OrgGkey,
+            _financeSyncOptions.LocationGkey,
+            cancellationToken);
     }
 
     public static string ReceiptSourceRef(Guid clientRequestId) =>
         $"RECEIPT-{clientRequestId:N}";
+
+    public static string OrderReceiptSourceRef(int voucherGkey) =>
+        $"ORDER-RECEIPT-{voucherGkey}";
+
+    public static string RefundSourceRef(Guid clientRequestId) =>
+        $"REFUND-{clientRequestId:N}";
 
     public static string InvoiceAdjustmentSourceRef(int invoiceGkey, int advanceAccountGkey) =>
         $"INVOICE-{invoiceGkey}-ADJ-{advanceAccountGkey}";
@@ -220,6 +254,7 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
             }
 
             await _context.SaveChangesAsync(cancellationToken);
+            await QueueFinanceSyncAsync(voucher.Gkey, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             var balances = await _context.CustomerAdvanceAccounts
@@ -530,6 +565,314 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
     }
 
     // =========================================================
+    // ORDER RECEIPT
+    // =========================================================
+
+    public async Task RecordOrderReceiptAsync(
+        CustomerOrder order,
+        Voucher voucher,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentNullException.ThrowIfNull(voucher);
+
+        if (!string.Equals(voucher.VoucherType?.Trim(), AdvanceReceiptType.AdvanceReceipt,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (_context.Database.IsRelational() && _context.Database.CurrentTransaction is null)
+            throw new InvalidOperationException(
+                "An order receipt must be recorded inside the order transaction.");
+
+        if (order.CustGkey is not int customerGkey || customerGkey <= 0)
+            throw new AdvanceAccountBusinessException(
+                $"Customer order {order.OrderNbr} has no customer, so its advance cannot be recorded.");
+
+        var sourceRef = OrderReceiptSourceRef(voucher.Gkey);
+
+        if (await _context.AdvanceLedgers.AsNoTracking()
+                .AnyAsync(x => x.SourceRef == sourceRef, cancellationToken))
+        {
+            return;
+        }
+
+        var amount = voucher.TransAmount.GetValueOrDefault();
+        var receivedOn = voucher.TransDate ?? voucher.VoucherDate ?? DateTime.Now;
+        var identity = _auditIdentityProvider.GetCurrentIdentity();
+        var now = DateTime.Now;
+
+        var account = await _context.CustomerAdvanceAccounts
+            .AsNoTracking()
+            .Where(x => x.AccountType == AccountTypeOrder && x.CustomerOrderGkey == order.Gkey)
+            .OrderByDescending(x => x.Gkey)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (account is null)
+        {
+            var ledgerAccount = await GetSingleLedgerAsync(AdvanceLedgerAccountCode, cancellationToken);
+
+            // The number needs the identity, so a temporary unique number is
+            // replaced after insert.
+            account = new CustomerAdvanceAccount
+            {
+                AccountNbr = $"TMP-{Guid.NewGuid():N}",
+                AccountType = AccountTypeOrder,
+                CustGkey = customerGkey,
+                MtblLedgersGkey = ledgerAccount.Gkey,
+                CustomerOrderGkey = order.Gkey,
+                Status = StatusActive,
+                OpenedOn = DateOnly.FromDateTime(receivedOn),
+                CreatedBy = identity,
+                CreatedOn = now
+            };
+
+            _context.CustomerAdvanceAccounts.Add(account);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            account.AccountNbr = $"ORD-{account.Gkey:D6}";
+            await _context.SaveChangesAsync(cancellationToken);
+
+            // Detach so the conditional UPDATE below is the only balance writer.
+            _context.Entry(account).State = EntityState.Detached;
+        }
+        else if (account.CustGkey != customerGkey)
+        {
+            throw new AdvanceAccountBusinessException(
+                $"Advance account {account.AccountNbr} of order {order.OrderNbr} belongs to another customer.");
+        }
+
+        _context.AdvanceLedgers.Add(new AdvanceLedger
+        {
+            AdvanceAccountGkey = account.Gkey,
+            EntryType = AdvanceLedgerEntryType.Receipt,
+            EntryDate = DateOnly.FromDateTime(receivedOn),
+            Amount = amount,
+            Weight = 0M,
+            VoucherGkey = voucher.Gkey,
+            SourceRef = sourceRef,
+            Narration = Truncate(
+                $"Order {order.OrderNbr} {voucher.VoucherNbr} ({voucher.Mode})", 250),
+            CreatedBy = identity,
+            CreatedOn = now
+        });
+
+        var updated = await _context.CustomerAdvanceAccounts
+            .Where(x => x.Gkey == account.Gkey && x.Status == StatusActive)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.BalanceAmount, x => x.BalanceAmount + amount)
+                .SetProperty(x => x.TotalReceivedAmount, x => x.TotalReceivedAmount + amount)
+                .SetProperty(x => x.ModifiedBy, identity)
+                .SetProperty(x => x.ModifiedOn, now),
+                cancellationToken);
+
+        if (updated == 0)
+            throw new AdvanceAccountBusinessException(
+                $"Advance account {account.AccountNbr} of order {order.OrderNbr} is no longer active.");
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> HasLedgerEntryAsync(
+        int voucherGkey,
+        CancellationToken cancellationToken = default) =>
+        _context.AdvanceLedgers.AsNoTracking()
+            .AnyAsync(x => x.VoucherGkey == voucherGkey, cancellationToken);
+
+    // =========================================================
+    // REFUND
+    // =========================================================
+
+    public async Task<AdvanceRefundResponse> CreateRefundAsync(
+        AdvanceRefundRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.ClientRequestId == Guid.Empty)
+            throw new AdvanceAccountBusinessException("ClientRequestId is required.");
+
+        if (request.CustomerGkey <= 0)
+            throw new AdvanceAccountBusinessException("Customer is required.");
+
+        if (request.AdvanceAccountGkey <= 0)
+            throw new AdvanceAccountBusinessException("Select the advance account to refund from.");
+
+        if (request.Amount <= 0M)
+            throw new AdvanceAccountBusinessException("Refund amount must be greater than zero.");
+
+        if (decimal.Round(request.Amount, 2) != request.Amount)
+            throw new AdvanceAccountBusinessException("Refund amount cannot have more than two decimals.");
+
+        if (string.IsNullOrWhiteSpace(request.Mode))
+            throw new AdvanceAccountBusinessException("Refund mode is required.");
+
+        if (IsAdjustmentMode(request.Mode) ||
+            string.Equals(request.Mode.Trim(), CreditMode, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(request.Mode.Trim(), DiscountMode, StringComparison.OrdinalIgnoreCase))
+            throw new AdvanceAccountBusinessException(
+                $"{request.Mode.Trim()} cannot be used to pay a refund.");
+
+        var sourceRef = RefundSourceRef(request.ClientRequestId);
+
+        var existing = await FindReplayAsync(sourceRef, cancellationToken);
+        if (existing is not null)
+            return ToRefundResponse(existing);
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var account = await _context.CustomerAdvanceAccounts
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Gkey == request.AdvanceAccountGkey, cancellationToken)
+                ?? throw new AdvanceAccountBusinessException(
+                    $"Advance account {request.AdvanceAccountGkey} was not found.");
+
+            // Scheme money has its own rules (minimum months, deductions).
+            if (string.Equals(account.AccountType, AccountTypeScheme, StringComparison.OrdinalIgnoreCase))
+                throw new AdvanceAccountBusinessException(
+                    $"{account.AccountNbr} is an RD account and cannot be refunded as an advance.");
+
+            EnsureUsable(account, request.CustomerGkey, AdvanceAdjMode);
+
+            if (account.BalanceAmount < request.Amount)
+                throw InsufficientBalance(account.AccountNbr, account.BalanceAmount, request.Amount);
+
+            var cashLedgerGkey = await _context.MtblLedgers
+                .Where(x => x.LedgerAccountCode == ReceiptFromLedgerAccountCode)
+                .Select(x => (int?)x.Gkey)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var now = DateTime.Now;
+            var identity = _auditIdentityProvider.GetCurrentIdentity();
+
+            // RefDocGkey stays empty: this voucher belongs to the advance account,
+            // and finance posting reads vouchers linked to an invoice as settlement.
+            var voucher = new Voucher
+            {
+                SeqNbr = await NextDailySequenceAsync(now, cancellationToken),
+                CustomerGkey = request.CustomerGkey,
+                TransType = AdvanceRefundVoucher.TransType,
+                VoucherType = AdvanceRefundVoucher.VoucherType,
+                Mode = request.Mode.Trim(),
+                TransAmount = request.Amount,
+                VoucherNbr = await _voucherNumberService.GetNextNumberAsync(
+                    AdvanceRefundVoucher.VoucherType, cancellationToken),
+                VoucherDate = now,
+                TransDate = now,
+                TransDesc = Truncate(request.TransDesc, 50),
+                FromLedgerGkey = account.MtblLedgersGkey,
+                ToLedgerGkey = cashLedgerGkey
+            };
+
+            _context.Vouchers.Add(voucher);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            var ledger = new AdvanceLedger
+            {
+                AdvanceAccountGkey = account.Gkey,
+                EntryType = AdvanceLedgerEntryType.Refund,
+                EntryDate = DateOnly.FromDateTime(now),
+                Amount = -request.Amount,
+                Weight = 0M,
+                VoucherGkey = voucher.Gkey,
+                SourceRef = sourceRef,
+                Narration = Truncate(
+                    $"{AdvanceRefundVoucher.VoucherType} {voucher.VoucherNbr} ({voucher.Mode})", 250),
+                CreatedBy = identity,
+                CreatedOn = now
+            };
+
+            _context.AdvanceLedgers.Add(ledger);
+
+            // The balance check and the debit are one statement, so a refund and
+            // an invoice using the same advance concurrently cannot both succeed.
+            var updated = await _context.CustomerAdvanceAccounts
+                .Where(x => x.Gkey == account.Gkey &&
+                            x.Status == StatusActive &&
+                            x.BalanceAmount >= request.Amount)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.BalanceAmount, x => x.BalanceAmount - request.Amount)
+                    .SetProperty(x => x.ModifiedBy, identity)
+                    .SetProperty(x => x.ModifiedOn, now),
+                    cancellationToken);
+
+            if (updated == 0)
+            {
+                var current = await _context.CustomerAdvanceAccounts
+                    .AsNoTracking()
+                    .Where(x => x.Gkey == account.Gkey)
+                    .Select(x => new { x.BalanceAmount, x.Status })
+                    .SingleAsync(cancellationToken);
+
+                if (current.Status != StatusActive)
+                    throw new AdvanceAccountBusinessException(
+                        $"Advance account {account.AccountNbr} is no longer active.");
+
+                throw InsufficientBalance(account.AccountNbr, current.BalanceAmount, request.Amount);
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await QueueFinanceSyncAsync(voucher.Gkey, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            var balance = await _context.CustomerAdvanceAccounts
+                .AsNoTracking()
+                .Where(x => x.Gkey == account.Gkey)
+                .Select(x => x.BalanceAmount)
+                .SingleAsync(cancellationToken);
+
+            return new AdvanceRefundResponse
+            {
+                VoucherGkey = voucher.Gkey,
+                VoucherNbr = voucher.VoucherNbr ?? string.Empty,
+                VoucherDate = voucher.VoucherDate,
+                AdvanceAccountGkey = account.Gkey,
+                AccountNbr = account.AccountNbr,
+                AdvanceLedgerGkey = ledger.Gkey,
+                Amount = request.Amount,
+                BalanceAmount = balance,
+                IsReplay = false
+            };
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            _context.ChangeTracker.Clear();
+
+            // A concurrent retry of the same request inserted the SOURCE_REF first.
+            var replay = await FindReplayAsync(sourceRef, cancellationToken);
+            if (replay is not null)
+                return ToRefundResponse(replay);
+
+            throw;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            _context.ChangeTracker.Clear();
+            throw;
+        }
+    }
+
+    private static AdvanceRefundResponse ToRefundResponse(AdvanceReceiptResponse replay) =>
+        new()
+        {
+            VoucherGkey = replay.VoucherGkey,
+            VoucherNbr = replay.VoucherNbr,
+            VoucherDate = replay.VoucherDate,
+            AdvanceAccountGkey = replay.AdvanceAccountGkey,
+            AccountNbr = replay.AccountNbr,
+            AdvanceLedgerGkey = replay.AdvanceLedgerGkey,
+            Amount = Math.Abs(replay.Amount),
+            BalanceAmount = replay.BalanceAmount,
+            IsReplay = true
+        };
+
+    // =========================================================
     // RECEIPT PRINT
     // =========================================================
 
@@ -539,7 +882,9 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
     {
         var receipt = await _context.AdvanceLedgers
             .AsNoTracking()
-            .Where(x => x.VoucherGkey == voucherGkey && x.EntryType == AdvanceLedgerEntryType.Receipt)
+            .Where(x => x.VoucherGkey == voucherGkey &&
+                        (x.EntryType == AdvanceLedgerEntryType.Receipt ||
+                         x.EntryType == AdvanceLedgerEntryType.Refund))
             .Select(x => new { Ledger = x, x.AdvanceAccount })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -569,6 +914,12 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
         var receivedToDate = await upToReceipt
             .Where(x => x.EntryType == AdvanceLedgerEntryType.Receipt || x.EntryType == AdvanceLedgerEntryType.Opening)
             .SumAsync(x => x.Amount, cancellationToken);
+        var utilisedToDate = -await upToReceipt
+            .Where(x => x.EntryType == AdvanceLedgerEntryType.Adjustment)
+            .SumAsync(x => x.Amount, cancellationToken);
+        var refundedBefore = -await upToReceipt
+            .Where(x => x.EntryType == AdvanceLedgerEntryType.Refund && x.Gkey < ledger.Gkey)
+            .SumAsync(x => x.Amount, cancellationToken);
 
         var print = new AdvanceReceiptPrintDto
         {
@@ -577,7 +928,9 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
             VoucherDate = voucher.VoucherDate,
             ReceiptType = voucher.VoucherType ?? string.Empty,
             Mode = voucher.Mode,
-            Amount = ledger.Amount,
+            // A refund's ledger row is negative; the voucher shows the money paid.
+            Amount = Math.Abs(ledger.Amount),
+            IsRefund = ledger.EntryType == AdvanceLedgerEntryType.Refund,
             Notes = voucher.TransDesc,
             CustomerName = customer?.CustomerName,
             CustomerMobile = customer?.MobileNbr,
@@ -585,6 +938,8 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
             AccountType = account.AccountType,
             BalanceAfter = balanceAfter,
             TotalReceivedToDate = receivedToDate,
+            UtilisedToDate = utilisedToDate,
+            RefundedBefore = refundedBefore,
             Weight = ledger.Weight,
             MetalRate = ledger.MetalRate,
             Metal = account.Metal,

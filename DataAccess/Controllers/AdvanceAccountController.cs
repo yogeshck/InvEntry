@@ -53,10 +53,44 @@ public class AdvanceAccountController : ControllerBase
     }
 
     // =========================================================
+    // POST: api/advanceaccount/refund
+    //
+    // Unused advance money paid back to the customer. Creates the
+    // payment VOUCHER, the ADVANCE_LEDGER REFUND row and reduces
+    // the balance in one transaction. Retrying with the same
+    // ClientRequestId returns the original refund (IsReplay = true).
+    // =========================================================
+
+    [HttpPost("refund")]
+    public async Task<ActionResult<AdvanceRefundResponse>> CreateRefund(
+        [FromBody] AdvanceRefundRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request is null)
+            return BadRequest(new { message = "Refund request is required." });
+
+        try
+        {
+            return Ok(await _advanceAccountService.CreateRefundAsync(
+                request, cancellationToken));
+        }
+        catch (AdvanceAccountBusinessException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Voucher type missing or inactive in VOUCHER_TYPES.
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // =========================================================
     // GET: api/advanceaccount/receipt/{voucherGkey}/print
     //
     // Data for printing / reprinting an advance or RD installment
-    // receipt, with balances as they stood right after it.
+    // receipt or an advance refund voucher, with balances as they
+    // stood right after it.
     // =========================================================
 
     [HttpGet("receipt/{voucherGkey:int}/print")]

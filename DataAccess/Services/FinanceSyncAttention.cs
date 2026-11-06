@@ -107,7 +107,10 @@ public static class FinanceSyncAttention
         if (Has("Unable to acquire"))
             return new("FinanceTracker was busy with another entry.",
                 "Click Send again in a minute.", false);
-        if (Has("No eligible invoice movements") || Has("No receipt, refund, credit or old-metal"))
+        if (Has("advance voucher's payment mode") || Has("advance receipt or refund"))
+            return new("This advance or RD voucher's type or mode is not one FinanceTracker can post.",
+                "Check the voucher's mode in InvEntry. If it is correct, contact the administrator.", false);
+        if (Has("No eligible invoice movements") || Has("No receipt, refund, credit"))
             return new("Nothing on this invoice can be posted to FinanceTracker: no receipt, credit, old metal or adjustment was found.",
                 "Check the invoice's receipts in InvEntry. If they are correct, contact the administrator.", false);
         if (Has("not a collection or write-off"))

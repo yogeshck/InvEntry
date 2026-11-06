@@ -198,13 +198,13 @@ public sealed class FinanceCollectionSyncTests
         });
 
     private static Voucher SeedVoucher(MijmsContext context, string voucherType, string mode,
-        decimal amount, string refDocNbr = InvoiceNbr)
+        decimal amount, string? refDocNbr = InvoiceNbr, string transType = "Receipt")
     {
         var voucher = new Voucher
         {
             VoucherNbr = "V-0001",
             VoucherType = voucherType,
-            TransType = "Receipt",
+            TransType = transType,
             Mode = mode,
             TransAmount = amount,
             VoucherDate = new DateTime(2026, 10, 22, 11, 0, 0),
@@ -215,6 +215,143 @@ public sealed class FinanceCollectionSyncTests
         };
         context.Vouchers.Add(voucher);
         return voucher;
+    }
+
+    // =========================================================
+    // ADVANCE AND RD
+    // =========================================================
+
+    [TestCase("Advance Adj")]
+    [TestCase("RD Adj")]
+    public async Task Invoice_settled_only_by_advance_or_rd_has_a_movement_to_post(string voucherType)
+    {
+        await using var context = CreateContext();
+        SeedInvoice(context);
+        var voucher = SeedVoucher(context, voucherType, voucherType, 2000m, transType: "Journal");
+        await context.SaveChangesAsync();
+
+        var payload = await new FinanceInvoicePayloadBuilder(context)
+            .BuildAsync(InvoiceGkey, 1, 1);
+
+        var movement = payload.Movements.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.Direction, Is.EqualTo("IN"));
+            Assert.That(movement.PaymentGroup, Is.EqualTo("ADJUSTMENT"));
+            Assert.That(movement.Amount, Is.EqualTo(2000m));
+            Assert.That(movement.SourceReference, Is.EqualTo(voucher.Gkey.ToString()));
+        });
+    }
+
+    [Test]
+    public async Task Stuck_advance_only_invoice_is_rebuilt_and_posted_when_sent_again()
+    {
+        await using var context = CreateContext();
+        SeedInvoice(context);
+        SeedVoucher(context, "Advance Adj", "Advance Adj", 2000m, transType: "Journal");
+        var stale = new FinanceDocumentPayload
+        {
+            OrgGkey = 1, LocationGkey = 1, DocumentNo = InvoiceNbr, SourceDocumentNo = InvoiceNbr
+        };
+        var item = new FinanceSyncOutbox
+        {
+            EventType = "FINANCIAL_DOCUMENT", SourceType = "INVOICE", SourceGkey = InvoiceGkey,
+            SourceEventId = $"INVOICE-{InvoiceGkey}-FINAL", DocumentNo = InvoiceNbr,
+            Payload = System.Text.Json.JsonSerializer.Serialize(stale),
+            Status = FinanceSyncService.Pending, CreatedOn = DateTime.Now
+        };
+        context.FinanceSyncOutboxes.Add(item);
+        await context.SaveChangesAsync();
+
+        var poster = new RecordingPoster();
+        var sent = await CreateService(context, poster).DispatchClaimedAsync(item, default);
+
+        Assert.That(sent, Is.True);
+        Assert.That(item.Status, Is.EqualTo(FinanceSyncService.Sent));
+        Assert.That(poster.Posted.Single().Movements.Single().PaymentGroup, Is.EqualTo("ADJUSTMENT"));
+        Assert.That(item.Payload, Does.Contain("ADJUSTMENT"));
+    }
+
+    [Test]
+    public async Task Invoice_with_nothing_postable_still_needs_correction_when_sent_again()
+    {
+        await using var context = CreateContext();
+        SeedInvoice(context);
+        var stale = new FinanceDocumentPayload { OrgGkey = 1, LocationGkey = 1, DocumentNo = InvoiceNbr };
+        var item = new FinanceSyncOutbox
+        {
+            EventType = "FINANCIAL_DOCUMENT", SourceType = "INVOICE", SourceGkey = InvoiceGkey,
+            SourceEventId = $"INVOICE-{InvoiceGkey}-FINAL", DocumentNo = InvoiceNbr,
+            Payload = System.Text.Json.JsonSerializer.Serialize(stale),
+            Status = FinanceSyncService.Pending, CreatedOn = DateTime.Now
+        };
+        context.FinanceSyncOutboxes.Add(item);
+        await context.SaveChangesAsync();
+
+        var sent = await CreateService(context).DispatchClaimedAsync(item, default);
+
+        Assert.That(sent, Is.False);
+        Assert.That(item.Status, Is.EqualTo(FinanceSyncService.BusinessError));
+    }
+
+    [TestCase("Receipt", "Advance Receipt", "Cash", "IN", "CASH")]
+    [TestCase("Receipt", "Recurring Deposit", "GPAY", "IN", "NON_CASH")]
+    [TestCase("Payment", "Advance Refund", "Cash", "OUT", "CASH")]
+    [TestCase("Payment", "Advance Refund", "RTGS", "OUT", "NON_CASH")]
+    public async Task Advance_voucher_becomes_its_own_document(
+        string transType, string voucherType, string mode, string direction, string group)
+    {
+        await using var context = CreateContext();
+        var voucher = SeedVoucher(context, voucherType, mode, 2000m, refDocNbr: null, transType: transType);
+        voucher.RefDocGkey = null;
+        await context.SaveChangesAsync();
+
+        var payload = await new FinanceInvoicePayloadBuilder(context)
+            .BuildAdvanceAsync(voucher.Gkey, 1, 1);
+
+        var movement = payload!.Movements.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(payload.DocumentType, Is.EqualTo("ADVANCE"));
+            Assert.That(payload.SourceEventId, Is.EqualTo($"VOUCHER-{voucher.Gkey}-ADVANCE"));
+            Assert.That(payload.DocumentNo, Is.EqualTo("V-0001"));
+            Assert.That(payload.DocumentDate, Is.EqualTo(new DateOnly(2026, 10, 22)));
+            Assert.That(movement.Direction, Is.EqualTo(direction));
+            Assert.That(movement.PaymentGroup, Is.EqualTo(group));
+            Assert.That(movement.SourceReference, Is.EqualTo(voucher.Gkey.ToString()));
+        });
+    }
+
+    [Test]
+    public async Task Advance_voucher_with_an_unknown_mode_needs_correction_rather_than_being_lost()
+    {
+        await using var context = CreateContext();
+        var voucher = SeedVoucher(context, "Advance Receipt", "Barter", 2000m, refDocNbr: null);
+        voucher.RefDocGkey = null;
+        await context.SaveChangesAsync();
+        var service = CreateService(context);
+
+        var result = await service.QueueAdvanceSyncAsync(voucher.Gkey, 1, 1);
+        var item = await context.FinanceSyncOutboxes.SingleAsync();
+        var sent = await service.DispatchClaimedAsync(item, default);
+
+        Assert.That(result, Is.EqualTo(FinanceQueueResult.Queued));
+        Assert.That(sent, Is.False);
+        Assert.That(item.Status, Is.EqualTo(FinanceSyncService.BusinessError));
+        Assert.That(FinanceSyncAttention.Explain(item.LastError).Reason, Does.Contain("advance or RD voucher"));
+    }
+
+    [TestCase("Receipt", "Cash")]
+    [TestCase("Payment", "Refund")]
+    [TestCase("Journal", "Advance Adj")]
+    public async Task Other_vouchers_are_not_advance_documents(string transType, string voucherType)
+    {
+        await using var context = CreateContext();
+        var voucher = SeedVoucher(context, voucherType, "Cash", 2000m, transType: transType);
+        await context.SaveChangesAsync();
+
+        Assert.That(await new FinanceInvoicePayloadBuilder(context)
+            .BuildAdvanceAsync(voucher.Gkey, 1, 1), Is.Null);
     }
 
     private static MijmsContext CreateContext(string? databaseName = null) =>

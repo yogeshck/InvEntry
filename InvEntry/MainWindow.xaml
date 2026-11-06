@@ -606,6 +606,17 @@
                         HideMenuWhenSelected="True"/>
 
 
+                    <dxwui:HamburgerSubMenuNavigationButton
+                        NavigationTargetType=
+                            "{x:Type page:AdvanceRefundPage}"
+
+                        Content="Advance Refund"
+
+                        Tag="{dx:DXImage 'SvgImages/Icon Builder/Business_Cash.svg'}"
+
+                        HideMenuWhenSelected="True"/>
+
+
                     <!-- RD: opens the RD flyout (RdFlyout below) beside this one
                          instead of navigating. -->
                     <dxwui:HamburgerSubMenuNavigationButton

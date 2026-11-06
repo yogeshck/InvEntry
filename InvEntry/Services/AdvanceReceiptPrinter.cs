@@ -16,7 +16,7 @@ namespace InvEntry.Services;
 /// </summary>
 public interface IAdvanceReceiptPrinter
 {
-    /// <summary>True for vouchers this printer handles (advance and RD receipts).</summary>
+    /// <summary>True for vouchers this printer handles (advance and RD receipts, advance refunds).</summary>
     bool Handles(string? transType, string? voucherType);
 
     Task PreviewAsync(int voucherGkey, bool isReprint);
@@ -55,9 +55,11 @@ public sealed class AdvanceReceiptPrinter : IAdvanceReceiptPrinter
             : AdvanceReceiptLayout.A4TwoCopies;
 
     public bool Handles(string? transType, string? voucherType) =>
-        string.Equals(transType?.Trim(), "Receipt", StringComparison.OrdinalIgnoreCase) &&
-        (string.Equals(voucherType?.Trim(), AdvanceReceiptType.AdvanceReceipt, StringComparison.OrdinalIgnoreCase) ||
-         string.Equals(voucherType?.Trim(), AdvanceReceiptType.RecurringDeposit, StringComparison.OrdinalIgnoreCase));
+        (string.Equals(transType?.Trim(), "Receipt", StringComparison.OrdinalIgnoreCase) &&
+         (string.Equals(voucherType?.Trim(), AdvanceReceiptType.AdvanceReceipt, StringComparison.OrdinalIgnoreCase) ||
+          string.Equals(voucherType?.Trim(), AdvanceReceiptType.RecurringDeposit, StringComparison.OrdinalIgnoreCase))) ||
+        (string.Equals(transType?.Trim(), AdvanceRefundVoucher.TransType, StringComparison.OrdinalIgnoreCase) &&
+         string.Equals(voucherType?.Trim(), AdvanceRefundVoucher.VoucherType, StringComparison.OrdinalIgnoreCase));
 
     public async Task PreviewAsync(int voucherGkey, bool isReprint)
     {

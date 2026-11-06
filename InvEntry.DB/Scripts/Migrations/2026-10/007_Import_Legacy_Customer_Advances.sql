@@ -12,8 +12,11 @@
    Old "Advance Adj" lines on FINALISED invoices from the same
    date that were not posted through an advance account (i.e.
    advances already used up) are subtracted per customer when
-   @NetLegacyAdjustments = 1. Only the remaining balance is
-   brought in.
+   @NetLegacyAdjustments = 1. An invoice with no such line in
+   its receipts is still counted from its Advance Adj voucher.
+   Only the remaining balance is brought in.
+
+   List customers to leave out in @ExcludeMobiles.
 
    For each customer with something left:
      - credits their ACTIVE OPEN advance account, or opens one
@@ -37,6 +40,21 @@ DECLARE @CutoffDate            DATE        = '2025-04-01';  -- first voucher dat
 DECLARE @Apply                 BIT         = 0;             -- 0 = preview only, 1 = write
 DECLARE @NetLegacyAdjustments  BIT         = 1;             -- subtract advances already adjusted on invoices
 DECLARE @CreatedBy             VARCHAR(50) = 'LEGACY-ADVANCE-IMPORT';
+DECLARE @ExcludeMobiles        VARCHAR(MAX) = '';           -- customers to leave out, comma separated
+
+-- A mistyped number would silently import the customer it was meant to skip.
+DECLARE @UnknownMobiles VARCHAR(MAX) =
+    (SELECT STRING_AGG(LTRIM(RTRIM(s.value)), ', ')
+     FROM STRING_SPLIT(@ExcludeMobiles, ',') s
+     WHERE LTRIM(RTRIM(s.value)) <> ''
+       AND NOT EXISTS (SELECT 1 FROM dbo.ORG_CUSTOMER c
+                       WHERE LTRIM(RTRIM(c.MOBILE_NBR)) = LTRIM(RTRIM(s.value))));
+
+IF @UnknownMobiles IS NOT NULL
+BEGIN
+    RAISERROR('Nothing imported. No customer has these mobile numbers: %s', 16, 1, @UnknownMobiles);
+    RETURN;
+END;
 
 DECLARE @AdvanceLedgerGkey INT =
     (SELECT TOP (1) GKEY FROM dbo.MTBL_LEDGERS WHERE LEDGER_ACCOUNT_CODE = 1000 ORDER BY GKEY);
@@ -94,6 +112,21 @@ WHERE   @NetLegacyAdjustments = 1
   AND   NOT EXISTS (SELECT 1 FROM dbo.ADVANCE_LEDGER l
                     WHERE l.INVOICE_GKEY = h.GKEY AND l.ENTRY_TYPE = 'ADJUSTMENT');
 
+-- Some invoices have the Advance Adj voucher but no receipt line for it.
+INSERT INTO #LegacyUsage (CUST_GKEY, INVOICE_GKEY, INV_NBR, INV_DATE, AMOUNT)
+SELECT  h.CUST_GKEY, h.GKEY, h.INV_NBR, h.INV_DATE, v.trans_amount
+FROM    dbo.VOUCHER v
+JOIN    dbo.INVOICE_HEADER h ON h.GKEY = v.ref_doc_gkey AND h.INV_NBR = v.ref_doc_nbr
+WHERE   @NetLegacyAdjustments = 1
+  AND   UPPER(LTRIM(RTRIM(v.voucher_type))) = 'ADVANCE ADJ'
+  AND   v.trans_amount > 0
+  AND   h.STATUS = 'FINALISED'
+  AND   h.INV_DATE >= @CutoffDate
+  AND   h.CUST_GKEY IN (SELECT CUST_GKEY FROM #LegacyReceipt)
+  AND   NOT EXISTS (SELECT 1 FROM dbo.ADVANCE_LEDGER l
+                    WHERE l.INVOICE_GKEY = h.GKEY AND l.ENTRY_TYPE = 'ADJUSTMENT')
+  AND   NOT EXISTS (SELECT 1 FROM #LegacyUsage u WHERE u.INVOICE_GKEY = h.GKEY);
+
 
 /* ---------------------------------------------------------
    Balance per customer
@@ -114,6 +147,12 @@ SELECT  c.CUST_GKEY,
             WHEN EXISTS (SELECT 1 FROM dbo.ADVANCE_LEDGER l
                          WHERE l.SOURCE_REF = CONCAT('OPENING-LEGACY-ADV-', c.CUST_GKEY))
                 THEN 'ALREADY IMPORTED'
+            WHEN EXISTS (SELECT 1
+                         FROM dbo.ORG_CUSTOMER x
+                         JOIN STRING_SPLIT(@ExcludeMobiles, ',') s
+                           ON LTRIM(RTRIM(x.MOBILE_NBR)) = LTRIM(RTRIM(s.value))
+                         WHERE x.GKEY = c.CUST_GKEY)
+                THEN 'EXCLUDED'
             WHEN c.RECEIVED - ISNULL(u.USED, 0) <= 0
                 THEN 'NOTHING LEFT'
             ELSE 'IMPORT'

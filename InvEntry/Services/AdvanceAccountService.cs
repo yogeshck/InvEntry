@@ -16,10 +16,16 @@ public interface IAdvanceAccountService
     /// </summary>
     Task<AdvanceReceiptResponse> CreateReceipt(AdvanceReceiptRequest request);
 
+    /// <summary>
+    /// Pays unused advance money back to the customer (voucher + ledger + balance)
+    /// on the server. Reuse the same request (same ClientRequestId) when retrying.
+    /// </summary>
+    Task<AdvanceRefundResponse> CreateRefund(AdvanceRefundRequest request);
+
     /// <summary>Active advance / RD accounts with a balance, for invoice settlement.</summary>
     Task<IReadOnlyList<AdvanceAccountSummary>> GetAvailableAccounts(int customerGkey);
 
-    /// <summary>Receipt print data, as it stood right after the receipt.</summary>
+    /// <summary>Receipt or refund print data, as it stood right after that voucher.</summary>
     Task<AdvanceReceiptPrintDto> GetReceiptPrint(int voucherGkey);
 }
 
@@ -36,6 +42,12 @@ public class AdvanceAccountService : IAdvanceAccountService
     {
         return _mijmsApiService.Post<AdvanceReceiptRequest, AdvanceReceiptResponse>(
             "api/AdvanceAccount/receipt", request);
+    }
+
+    public Task<AdvanceRefundResponse> CreateRefund(AdvanceRefundRequest request)
+    {
+        return _mijmsApiService.Post<AdvanceRefundRequest, AdvanceRefundResponse>(
+            "api/AdvanceAccount/refund", request);
     }
 
     public async Task<IReadOnlyList<AdvanceAccountSummary>> GetAvailableAccounts(int customerGkey)

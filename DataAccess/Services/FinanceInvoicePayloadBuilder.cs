@@ -1,5 +1,6 @@
 ﻿using DataAccess.Models;
 using DataAccess.Models.FinanceIntegration;
+using InvEntry.Contracts.Advances;
 using InvEntry.Contracts.Invoices;
 using Microsoft.EntityFrameworkCore;
 
@@ -154,6 +155,93 @@ public sealed class FinanceInvoicePayloadBuilder
         };
     }
 
+    public const string AdvanceDocumentType = "ADVANCE";
+
+    /// <summary>
+    /// Money received into, or paid back from, a customer's advance or RD account
+    /// outside any invoice. Posted on its own, on the day the money moved, by
+    /// usp_SyncInvEntryAdvance. Returns null when the voucher is not such a movement.
+    /// A mode FinanceTracker cannot post gives a payload with no movements, so the
+    /// event shows as needing correction rather than being lost.
+    /// </summary>
+    public async Task<FinanceDocumentPayload?> BuildAdvanceAsync(
+        int voucherGkey,
+        int orgGkey,
+        int locationGkey,
+        CancellationToken cancellationToken = default)
+    {
+        var voucher = await _context.Vouchers
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Gkey == voucherGkey, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"Voucher {voucherGkey} was not found.");
+
+        var transType = voucher.TransType?.Trim();
+        var voucherType = voucher.VoucherType?.Trim();
+
+        var direction =
+            EqualsIgnoreCase(transType, "Receipt") &&
+            (EqualsIgnoreCase(voucherType, AdvanceReceiptType.AdvanceReceipt) ||
+             EqualsIgnoreCase(voucherType, AdvanceReceiptType.RecurringDeposit))
+                ? "IN"
+                : EqualsIgnoreCase(transType, AdvanceRefundVoucher.TransType) &&
+                  EqualsIgnoreCase(voucherType, AdvanceRefundVoucher.VoucherType)
+                    ? "OUT"
+                    : null;
+
+        if (direction is null)
+            return null;
+
+        var movedOn = voucher.TransDate ?? voucher.VoucherDate
+            ?? throw new InvalidOperationException(
+                $"Voucher {voucher.VoucherNbr} has no date.");
+
+        var amount = voucher.TransAmount
+            ?? throw new InvalidOperationException(
+                $"Voucher {voucher.Gkey} has no transaction amount.");
+
+        var mode = voucher.Mode?.Trim();
+        var paymentGroup = EqualsIgnoreCase(mode, "Cash")
+            ? "CASH"
+            : NonCashAdvanceModes.Any(x => EqualsIgnoreCase(mode, x)) ? "NON_CASH" : null;
+
+        var documentNo = string.IsNullOrWhiteSpace(voucher.VoucherNbr)
+            ? $"V-{voucher.Gkey}"
+            : voucher.VoucherNbr.Trim();
+
+        return new FinanceDocumentPayload
+        {
+            OrgGkey = orgGkey,
+            LocationGkey = locationGkey,
+
+            SourceSystem = "INVENTRY",
+            SourceEventId = FinanceSyncService.AdvanceEventId(voucher.Gkey),
+
+            DocumentType = AdvanceDocumentType,
+            DocumentNo = documentNo,
+            DocumentDate = DateOnly.FromDateTime(movedOn),
+            DocumentAmount = amount,
+
+            SourceDocumentType = "VOUCHER",
+            SourceDocumentNo = documentNo,
+
+            Description = $"InvEntry {voucherType} {documentNo}",
+            Movements = paymentGroup is null || amount <= 0
+                ? []
+                :
+                [
+                    new FinanceMovementPayload
+                    {
+                        Direction = direction,
+                        PaymentGroup = paymentGroup,
+                        Amount = amount,
+                        Description = voucher.TransDesc,
+                        SourceReference = voucher.Gkey.ToString()
+                    }
+                ]
+        };
+    }
+
     private static FinanceMovementPayload? MapCollection(Voucher voucher)
     {
         var voucherType = voucher.VoucherType?.Trim();
@@ -290,6 +378,23 @@ public sealed class FinanceInvoicePayloadBuilder
             };
         }
 
+        // INVOICE SETTLED FROM THE CUSTOMER'S ADVANCE OR RD BALANCE. Not money
+        // received today; FinanceTracker posts it as a non-cash adjustment.
+        if (EqualsIgnoreCase(voucherType, "Advance Adj") ||
+            EqualsIgnoreCase(voucherType, "RD Adj"))
+        {
+            return new FinanceMovementPayload
+            {
+                Direction = "IN",
+                PaymentGroup = "ADJUSTMENT",
+                Amount = voucher.TransAmount
+                                ?? throw new InvalidOperationException(
+                                    $"Voucher {voucher.Gkey} has no transaction amount."),
+                Description = voucher.TransDesc,
+                SourceReference = voucher.Gkey.ToString()
+            };
+        }
+
         // Unmapped voucher types are left out of the payload. An invoice whose
         // vouchers are all unmapped still gets an event, which shows as an
         // error on the Synchronization page rather than disappearing.
@@ -300,6 +405,13 @@ public sealed class FinanceInvoicePayloadBuilder
     [
         "UPI", "Bank Scanner", "Bank", "Bank Transfer", "Card", "Credit Card",
         "Debit Card", "Cheque", "GPAY", "PhonePe"
+    ];
+
+    // Must match usp_SyncInvEntryAdvance. Wider than invoice receipts: these are
+    // the shop's PAYMENT_MODE values offered on the advance and refund screens.
+    private static readonly string[] NonCashAdvanceModes =
+    [
+        .. NonCashReceiptModes, "RTGS", "NEFT", "IMPS", "Wire Transfer", "mSwipe"
     ];
 
     private static bool IsNonCashReceiptMode(string? mode) =>

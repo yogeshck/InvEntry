@@ -89,7 +89,7 @@ public sealed class AdvanceReceiptPrint : XtraReport
         AddCompanyHeader(company);
         AddTitle(receipt, isReprint);
         AddReceiptDetails(receipt);
-        AddAmount(receipt.Amount);
+        AddAmount(receipt.Amount, receipt.IsRefund ? "Amount refunded" : "Amount received");
 
         if (receipt.IsScheme)
             AddSchemeDetails(receipt);
@@ -116,7 +116,9 @@ public sealed class AdvanceReceiptPrint : XtraReport
 
     private void AddTitle(AdvanceReceiptPrintDto receipt, bool isReprint)
     {
-        var title = receipt.IsScheme ? "SCHEME INSTALLMENT RECEIPT" : "ADVANCE RECEIPT";
+        var title = receipt.IsRefund
+            ? "ADVANCE REFUND VOUCHER"
+            : receipt.IsScheme ? "SCHEME INSTALLMENT RECEIPT" : "ADVANCE RECEIPT";
 
         AddText(title, 13F, DXFontStyle.Bold, TextAlignment.MiddleCenter, 24F);
 
@@ -130,19 +132,19 @@ public sealed class AdvanceReceiptPrint : XtraReport
 
     private void AddReceiptDetails(AdvanceReceiptPrintDto receipt)
     {
-        AddPair("Receipt No", receipt.VoucherNbr, "Date", receipt.VoucherDate?.ToString("dd-MM-yyyy") ?? string.Empty);
-        AddPair("Received from", receipt.CustomerName ?? string.Empty, "Mobile", receipt.CustomerMobile ?? string.Empty);
+        AddPair(receipt.IsRefund ? "Voucher No" : "Receipt No", receipt.VoucherNbr, "Date", receipt.VoucherDate?.ToString("dd-MM-yyyy") ?? string.Empty);
+        AddPair(receipt.IsRefund ? "Paid to" : "Received from", receipt.CustomerName ?? string.Empty, "Mobile", receipt.CustomerMobile ?? string.Empty);
         AddPair("Account No", receipt.AccountNbr, "Mode", receipt.Mode ?? string.Empty);
         _y += 4F;
     }
 
-    private void AddAmount(decimal amount)
+    private void AddAmount(decimal amount, string label)
     {
         _detail.Controls.Add(new XRLabel
         {
             LocationF = new PointF(_x, _y),
             SizeF = new SizeF(CopyWidth, 34F),
-            Text = $"Amount received:  ₹ {amount:N2}",
+            Text = $"{label}:  ₹ {amount:N2}",
             Font = new DXFont("Segoe UI", 14F, DXFontStyle.Bold),
             TextAlignment = TextAlignment.MiddleCenter,
             Borders = BorderSide.All,
@@ -196,6 +198,15 @@ public sealed class AdvanceReceiptPrint : XtraReport
             AddRow("Against order", receipt.CustomerOrderNbr!);
 
         AddRow("Total advance received", $"₹ {receipt.TotalReceivedToDate:N2}");
+
+        if (receipt.IsRefund)
+        {
+            AddRow("Utilised", $"₹ {receipt.UtilisedToDate:N2}");
+
+            if (receipt.RefundedBefore > 0M)
+                AddRow("Refunded earlier", $"₹ {receipt.RefundedBefore:N2}");
+        }
+
         AddRow("Advance balance", $"₹ {receipt.BalanceAfter:N2}");
     }
 
@@ -203,7 +214,9 @@ public sealed class AdvanceReceiptPrint : XtraReport
     {
         _y += 8F;
 
-        var note = receipt.IsScheme
+        var note = receipt.IsRefund
+            ? "The customer has received this amount back from the advance balance."
+            : receipt.IsScheme
             ? "This amount is an advance towards the purchase of jewellery under the scheme terms. " +
               "It is adjusted against your purchase and is not a deposit or investment."
             : "This amount is an advance towards the purchase of jewellery and will be adjusted against your bill.";
@@ -215,7 +228,7 @@ public sealed class AdvanceReceiptPrint : XtraReport
         AddCell("Authorised signatory", CopyWidth / 2F + 60F, CopyWidth / 2F - 60F, 8.5F, DXFontStyle.Regular, TextAlignment.MiddleRight, BorderSide.Top);
         _y += RowHeight + 6F;
 
-        AddText($"Computer generated receipt · printed {DateTime.Now:dd-MM-yyyy HH:mm}",
+        AddText($"Computer generated {(receipt.IsRefund ? "voucher" : "receipt")} · printed {DateTime.Now:dd-MM-yyyy HH:mm}",
             7F, DXFontStyle.Regular, TextAlignment.MiddleCenter, 14F, Color.Gray);
     }
 
