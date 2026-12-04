@@ -2,6 +2,7 @@
 using InvEntry.Extension;
 using InvEntry.Models;
 using InvEntry.Models.UI;
+using InvEntry.Reports;
 using InvEntry.Services;
 using InvEntry.Utils.Options;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,12 +20,16 @@ public class InvoiceListViewModel
     private readonly IDialogService
         _reportDialogService;
 
+    private readonly IReportFactoryService _reportFactoryService;
+
 
     public InvoiceListViewModel(
         IInvoiceService invoiceService,
 
         [FromKeyedServices("ReportDialogService")]
-        IDialogService reportDialogService)
+        IDialogService reportDialogService,
+
+        IReportFactoryService reportFactoryService)
 
         : base(
             InvoiceListDefinition.Create())
@@ -34,6 +39,9 @@ public class InvoiceListViewModel
 
         _reportDialogService =
             reportDialogService;
+
+        _reportFactoryService =
+            reportFactoryService;
     }
 
 
@@ -75,8 +83,24 @@ public class InvoiceListViewModel
         }
 
 
-        _reportDialogService
-            .PrintPreview(
-                item.InvNbr);
+        // Reprints ask which copy is needed; both are marked DUPLICATE.
+        var choice = Views.Invoice.CopyChoiceWindow.Choose(
+            System.Windows.Application.Current.MainWindow);
+
+        if (choice is null)
+            return;
+
+        var copies = choice switch
+        {
+            Views.Invoice.CopyChoice.Customer => new[] { InvoiceCopy.Customer },
+            Views.Invoice.CopyChoice.Shop => new[] { InvoiceCopy.Shop },
+            _ => new[] { InvoiceCopy.Customer, InvoiceCopy.Shop }
+        };
+
+        foreach (var copy in copies)
+        {
+            _reportDialogService.PrintPreview(
+                _reportFactoryService.CreateInvoiceReport(item.InvNbr, copy, isReprint: true));
+        }
     }
 }

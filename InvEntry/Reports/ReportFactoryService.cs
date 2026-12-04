@@ -22,6 +22,9 @@ public interface IReportFactoryService
 
     XtraReport CreateInvoiceReport(string pInvoiceNbr);
 
+    /// <summary>Customer or shop copy of a finalised invoice, already laid out.</summary>
+    XtraReport CreateInvoiceReport(string pInvoiceNbr, InvoiceCopy copy, bool isReprint = false);
+
     XtraReport CreateCustomerOrderReport(string orderNbr);
 
     Task CreateInvoiceReportPdf(string pInvoiceNbr, string filePath);
@@ -142,6 +145,20 @@ public class ReportFactoryService : IReportFactoryService
             pInvoiceNbr,
             documentSw.ElapsedMilliseconds,
             sw.ElapsedMilliseconds);
+
+        return report;
+    }
+
+    public XtraReport CreateInvoiceReport(string pInvoiceNbr, InvoiceCopy copy, bool isReprint = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pInvoiceNbr);
+
+        var report = new InvPrint25();
+        report.AddDataSource(_appConfigName);
+        report.ApplyCopy(copy, isReprint);
+
+        report.Parameters["pInvNbr"].Value = pInvoiceNbr;
+        report.CreateDocument();
 
         return report;
     }

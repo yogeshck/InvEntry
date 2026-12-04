@@ -1765,7 +1765,12 @@ public partial class InvoiceViewModel : ObservableObject
             var waitVM = WaitIndicatorVM.ShowIndicator("Please wait.... preparing print document.... .");
             SplashScreenManager.CreateWaitIndicator(waitVM).Show();
 
-            _reportDialogService.PrintPreview(result.InvNbr);
+            // Every settlement prints two copies: customer copy first, then shop copy.
+            foreach (var copy in new[] { InvoiceCopy.Customer, InvoiceCopy.Shop })
+            {
+                _reportDialogService.PrintPreview(
+                    _reportFactoryService.CreateInvoiceReport(result.InvNbr, copy));
+            }
 
             SplashScreenManager.ActiveSplashScreens.FirstOrDefault(x => x.ViewModel == waitVM).Close();
 

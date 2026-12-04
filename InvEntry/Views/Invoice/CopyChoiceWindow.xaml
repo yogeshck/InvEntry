@@ -1,0 +1,26 @@
+<dx:ThemedWindow x:Class="InvEntry.Views.Invoice.CopyChoiceWindow"
+                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
+                  Title="Print Invoice Copy"
+                  SizeToContent="WidthAndHeight"
+                  WindowStartupLocation="CenterOwner"
+                  ResizeMode="NoResize"
+                  ShowInTaskbar="False">
+    <StackPanel Margin="20" Width="380">
+        <TextBlock Text="Which copy do you want to print?"
+                   FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBlock Text="Reprints are marked DUPLICATE on the heading."
+                   Foreground="Gray" Margin="0,0,0,16" TextWrapping="Wrap"/>
+
+        <Button Content="Customer copy" Height="34" Margin="0,0,0,8"
+                Click="Customer_Click"/>
+        <Button Content="Shop copy" Height="34" Margin="0,0,0,8"
+                Click="Shop_Click"/>
+        <Button Content="Both" Height="34" Margin="0,0,0,16"
+                IsDefault="True" FontWeight="SemiBold"
+                Click="Both_Click"/>
+        <Button Content="Cancel" Height="30" IsCancel="True"
+                HorizontalAlignment="Right" Width="100"/>
+    </StackPanel>
+</dx:ThemedWindow>
