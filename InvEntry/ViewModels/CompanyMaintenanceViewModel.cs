@@ -13,14 +13,48 @@ namespace InvEntry.ViewModels;
 public partial class CompanyMaintenanceViewModel : ObservableObject
 {
     private readonly IOrgCompanyService _orgCompanyService;
+    private readonly IDatabaseBackupService _databaseBackupService;
 
-    public CompanyMaintenanceViewModel(IOrgCompanyService orgCompanyService)
+    public CompanyMaintenanceViewModel(IOrgCompanyService orgCompanyService,
+                                       IDatabaseBackupService databaseBackupService)
     {
         _orgCompanyService = orgCompanyService;
+        _databaseBackupService = databaseBackupService;
     }
 
     [ObservableProperty]
     private ObservableCollection<OrgCompany> _companies = [];
+
+    [ObservableProperty]
+    private string? _backupMessage;
+
+    [ObservableProperty]
+    private bool _backingUp;
+
+    /// <summary>Creates a full database backup on the server, in the folder set in reference data.</summary>
+    [RelayCommand]
+    public async Task BackupDatabaseAsync()
+    {
+        if (BackingUp)
+            return;
+
+        BackingUp = true;
+        BackupMessage = null;
+        Error = null;
+        try
+        {
+            var result = await _databaseBackupService.CreateBackupAsync();
+            BackupMessage = $"Backup created: {result.FilePath}";
+        }
+        catch (Exception ex)
+        {
+            Error = $"Backup failed: {ex.Message}";
+        }
+        finally
+        {
+            BackingUp = false;
+        }
+    }
 
     [ObservableProperty]
     private OrgCompany? _selectedCompany;

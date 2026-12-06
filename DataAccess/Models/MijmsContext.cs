@@ -1961,6 +1961,7 @@ public partial class MijmsContext : DbContext
 
             entity.Property(e => e.Gkey).HasColumnName("gkey");
             entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.Property(e => e.IsSystem).HasColumnName("is_system");
             entity.Property(e => e.Module)
                 .HasMaxLength(50)
                 .IsUnicode(false)

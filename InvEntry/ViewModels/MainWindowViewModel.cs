@@ -109,6 +109,11 @@ namespace InvEntry.ViewModels
                 "NavigateToPage",
                 NavigateToPage);
 
+            Messenger.Default.Register<string>(
+                this,
+                "NavigateBackOrHome",
+                GoBackOrHome);
+
 
         }
 
@@ -224,20 +229,23 @@ namespace InvEntry.ViewModels
         // BACK NAVIGATION
         // =========================================================
 
-        [RelayCommand(CanExecute = nameof(CanGoBack))]
+        // Always enabled. With history it goes back; with no history (for example the
+        // Price Settings page opened at startup) it goes to the main page.
+        [RelayCommand]
         private void GoBack()
         {
-            if (NavigationService?.CanGoBack == true)
-            {
+            if (NavigationService is null)
+                return;
+
+            if (NavigationService.CanGoBack)
                 NavigationService.GoBack();
-            }
-             
+            else
+                NavigationService.Navigate("InvoiceEntryPage");
         }
 
-
-        private bool CanGoBack()
+        private void GoBackOrHome(string _)
         {
-            return NavigationService?.CanGoBack == true;
+            _dispatcher.Invoke(GoBack);
         }
 
         // =========================================================

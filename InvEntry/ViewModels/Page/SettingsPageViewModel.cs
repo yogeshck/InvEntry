@@ -375,6 +375,13 @@ public partial class SettingsPageViewModel : ObservableObject
                     "InvoiceEntryPage",
                     "NavigateToPage");
             }
+            else
+            {
+                // Opened from the menu: return to the previous page, or the main page.
+                Messenger.Default.Send(
+                    string.Empty,
+                    "NavigateBackOrHome");
+            }
         }
         finally
         {

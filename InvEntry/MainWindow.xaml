@@ -830,6 +830,11 @@
                                                             Tag="{dx:DXImage 'SvgImages/Business Objects/BO_Price.svg'}"
                                                             HideMenuWhenSelected="True" />
 
+                    <dxwui:HamburgerSubMenuNavigationButton NavigationTargetType="{x:Type views:ReferenceMaintenanceView}"
+                                                            Content="Reference Data"
+                                                            Tag="{dx:DXImage 'SvgImages/Business Objects/BO_Price.svg'}"
+                                                            HideMenuWhenSelected="True" />
+
 
                 </dxwui:HamburgerSubMenu.Items>
 

@@ -32,5 +32,9 @@ namespace InvEntry.Models
 
             [ObservableProperty]
             public bool _IsActive;
+
+            /// <summary>System list used by program logic. Not shown in the Reference Data screen.</summary>
+            [ObservableProperty]
+            public bool _IsSystem;
     }
 }

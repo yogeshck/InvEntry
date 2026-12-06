@@ -1,6 +1,8 @@
 ﻿using DataAccess.Models;
 using DataAccess.Repository;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace DataAccess.Controllers
 {
@@ -11,12 +13,15 @@ namespace DataAccess.Controllers
 
             private readonly IRepositoryBase<MtblReference> _mtblReference;
             private readonly IUnitOfWork _unitOfWork;
+            private readonly MijmsContext _context;
 
             public MtblReferenceController(IRepositoryBase<MtblReference> mtblReferenceRepo,
-                                           IUnitOfWork unitOfWork)
+                                           IUnitOfWork unitOfWork,
+                                           MijmsContext context)
             {
                 _mtblReference = mtblReferenceRepo;
                 _unitOfWork = unitOfWork;
+                _context = context;
             }
 
             // GET: api/<MtblReferenceController>
@@ -43,21 +48,42 @@ namespace DataAccess.Controllers
             }
 
             // POST api/<MtblReferenceController>
+            // System lists (is_system = 1) are maintained by developers through SQL only.
+            // This check is the real protection; the WPF screen also hides those rows.
             [HttpPost]
-            public async Task<MtblReference> Post([FromBody] MtblReference value)
+            public async Task<ActionResult<MtblReference>> Post([FromBody] MtblReference value)
             {
+                if (await IsSystemNameAsync(value.RefName))
+                    return StatusCode(StatusCodes.Status403Forbidden, "This reference list is a system list and cannot be changed.");
+
+                value.IsSystem = false; // users can never create system rows
                 _mtblReference.Add(value);
                 await _unitOfWork.SaveChangesAsync();
-                return value;
+                return Ok(value);
             }
 
-            // PUT api/<MtblReferenceController>/5
+            // PUT api/<MtblReferenceController>
             [HttpPut]
-            public async Task Put([FromBody] MtblReference value)
+            public async Task<IActionResult> Put([FromBody] MtblReference value)
             {
+                var existing = await _context.MtblReferences
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.Gkey == value.Gkey);
+
+                if (existing is null)
+                    return NotFound();
+
+                if (existing.IsSystem || await IsSystemNameAsync(value.RefName))
+                    return StatusCode(StatusCodes.Status403Forbidden, "This reference row is a system row and cannot be changed.");
+
+                value.IsSystem = false; // the flag is set only through SQL
                 _mtblReference.Update(value);
                 await _unitOfWork.SaveChangesAsync();
+                return NoContent();
             }
+
+            private Task<bool> IsSystemNameAsync(string? refName) =>
+                _context.MtblReferences.AnyAsync(x => x.RefName == refName && x.IsSystem);
 
             // DELETE api/<MtblReferenceController>/5
 /*            [HttpDelete("{voucherNbr}")]

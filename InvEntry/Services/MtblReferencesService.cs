@@ -12,6 +12,8 @@ namespace InvEntry.Services
     {
         Task<IEnumerable<MtblReference>> GetReferenceList(string refName);
 
+        Task<IEnumerable<MtblReference>> GetAllReferences();
+
         Task<MtblReference> GetReference(string refName, string refCode);
 
         Task<MtblReference> GetReferenceByCode(string refName, string refCode);
@@ -38,6 +40,11 @@ namespace InvEntry.Services
         public async Task<MtblReference> CreatReference(MtblReference mtblReference)
         {
             return await _mijmsApiService.Post($"api/MtblReference/", mtblReference);
+        }
+
+        public async Task<IEnumerable<MtblReference>> GetAllReferences()
+        {
+            return await _mijmsApiService.GetEnumerable<MtblReference>("api/MtblReference");
         }
 
         public async Task<IEnumerable<MtblReference>> GetReferenceList(string refName)
