@@ -2,6 +2,7 @@
 using InvEntry.Extension;
 using InvEntry.Models;
 using InvEntry.Models.UI;
+using InvEntry.Reports;
 using InvEntry.Services;
 using InvEntry.Utils.Options;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,12 +20,16 @@ public class EstimateListViewModel
     private readonly IDialogService
         _reportDialogService;
 
+    private readonly IReportFactoryService _reportFactoryService;
+
 
     public EstimateListViewModel(
         IEstimateService estimateService,
 
         [FromKeyedServices("ReportDialogService")]
-        IDialogService reportDialogService)
+        IDialogService reportDialogService,
+
+        IReportFactoryService reportFactoryService)
 
         : base(
             EstimateListDefinition.Create())
@@ -34,6 +39,9 @@ public class EstimateListViewModel
 
         _reportDialogService =
             reportDialogService;
+
+        _reportFactoryService =
+            reportFactoryService;
     }
 
 
@@ -69,9 +77,17 @@ public class EstimateListViewModel
         }
 
 
-        _reportDialogService
-            .PrintPreviewEstimate(
-                item.EstNbr,
-                item.GKey);
+        // Reprints ask which copy is needed; both are marked DUPLICATE.
+        var copies = InvEntry.Views.Invoice.CopyChoiceWindow.ChooseCopies(
+            System.Windows.Application.Current.MainWindow, "Reprint Estimate Copy");
+
+        if (copies is null)
+            return;
+
+        foreach (var copy in copies)
+        {
+            _reportDialogService.PrintPreview(
+                _reportFactoryService.CreateEstimateReport(item.EstNbr, item.GKey, null, copy, isReprint: true));
+        }
     }
 }

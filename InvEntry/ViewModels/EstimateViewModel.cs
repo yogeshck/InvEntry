@@ -986,11 +986,24 @@ public partial class EstimateViewModel: ObservableObject
     [RelayCommand(CanExecute = nameof(CanPrintEstimate))]
     private void PrintEstimate()
     {
-        //after report uncomment this
-            var printed = PrintHelper.Print(_reportFactoryService.CreateEstimateReport(Header.EstNbr, Header.GKey, Company ));
-        
-            if (printed.HasValue && printed.Value)
-                _messageBoxService.ShowMessage("Estimate printed Successfully", "Estimate print", MessageButton.OK, MessageIcon.None);
+        var copies = InvEntry.Views.Invoice.CopyChoiceWindow.ChooseCopies(
+            System.Windows.Application.Current.MainWindow, "Print Estimate Copy");
+
+        if (copies is null)
+            return;
+
+        var printedAny = false;
+
+        foreach (var copy in copies)
+        {
+            var printed = PrintHelper.Print(
+                _reportFactoryService.CreateEstimateReport(Header.EstNbr, Header.GKey, Company, copy));
+
+            printedAny |= printed.HasValue && printed.Value;
+        }
+
+        if (printedAny)
+            _messageBoxService.ShowMessage("Estimate printed Successfully", "Estimate print", MessageButton.OK, MessageIcon.None);
     }
 
     private bool CanPrintEstimate()
@@ -1001,7 +1014,18 @@ public partial class EstimateViewModel: ObservableObject
     [RelayCommand(CanExecute = nameof(CanPrintEstimate))]
     private void PrintPreviewEstimate()
     {
-        _reportDialogService.PrintPreviewEstimate(Header.EstNbr, Header.GKey, Company);
+        var copies = InvEntry.Views.Invoice.CopyChoiceWindow.ChooseCopies(
+            System.Windows.Application.Current.MainWindow, "Preview Estimate Copy");
+
+        if (copies is null)
+            return;
+
+        foreach (var copy in copies)
+        {
+            _reportDialogService.PrintPreview(
+                _reportFactoryService.CreateEstimateReport(Header.EstNbr, Header.GKey, Company, copy));
+        }
+
         ResetEstimate();
     }
 

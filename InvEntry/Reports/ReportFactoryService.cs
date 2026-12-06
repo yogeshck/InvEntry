@@ -33,6 +33,10 @@ public interface IReportFactoryService
 
     XtraReport CreateEstimateReport(string pEstimateNbr, int estGkey, OrgThisCompanyView orgThisCompany);
 
+    /// <summary>Customer or shop copy of an estimate, already laid out.</summary>
+    XtraReport CreateEstimateReport(string pEstimateNbr, int estGkey, OrgThisCompanyView orgThisCompany,
+                                    InvoiceCopy copy, bool isReprint = false);
+
     XtraReport CreateOMPurchaseReport(string pDocRefNbr); // int estGkey, OrgThisCompanyView orgThisCompany);
 
     Task CreateEstimateReportPdf(string pEstimateNbr, int pEstHdrGkey,
@@ -103,6 +107,9 @@ public class ReportFactoryService : IReportFactoryService
             sw.ElapsedMilliseconds);
 
         report.AddDataSource(_appConfigName);
+
+        // Plain prints (no copy chosen) are the shop copy: heading and Old Exchange table.
+        report.ApplyCopy(InvoiceCopy.Shop);
 
         Serilog.Log.Information(
             "Invoice Report: datasource configured in {ElapsedMs} ms",
@@ -212,6 +219,19 @@ public class ReportFactoryService : IReportFactoryService
     {
         return new XrtNewEstimate25().AddDataSource(_appConfigName);  //XtraEstimate().AddDataSource(_appConfigName);   
                                                                      //XrNewEstimate24().AddDataSource(_appConfigName);
+    }
+
+    public XtraReport CreateEstimateReport(string pEstimateNbr, int pEstHdrGkey, OrgThisCompanyView orgThisCompany,
+                                           InvoiceCopy copy, bool isReprint = false)
+    {
+        var report = new XrtNewEstimate25();
+        report.AddDataSource(_appConfigName);
+        report.ApplyCopy(copy, isReprint);
+
+        report.Parameters["pEstNbr"].Value = pEstimateNbr;
+        report.Parameters["pEstHdrGkey"].Value = pEstHdrGkey;
+        report.CreateDocument();
+        return report;
     }
 
     public XtraReport CreateEstimateReport(string pEstimateNbr, int pEstHdrGkey, OrgThisCompanyView orgThisCompany)

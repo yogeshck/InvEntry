@@ -29,9 +29,9 @@
         private void InitializeComponent()
         {
             this.components = new System.ComponentModel.Container();
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(InvPrint25));
             DevExpress.DataAccess.Sql.CustomSqlQuery customSqlQuery1 = new DevExpress.DataAccess.Sql.CustomSqlQuery();
             DevExpress.DataAccess.Sql.QueryParameter queryParameter1 = new DevExpress.DataAccess.Sql.QueryParameter();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(InvPrint25));
             DevExpress.DataAccess.Sql.CustomSqlQuery customSqlQuery2 = new DevExpress.DataAccess.Sql.CustomSqlQuery();
             DevExpress.DataAccess.Sql.QueryParameter queryParameter2 = new DevExpress.DataAccess.Sql.QueryParameter();
             DevExpress.DataAccess.Sql.CustomSqlQuery customSqlQuery3 = new DevExpress.DataAccess.Sql.CustomSqlQuery();
@@ -66,20 +66,6 @@
             DevExpress.DataAccess.Sql.MasterDetailInfo masterDetailInfo6 = new DevExpress.DataAccess.Sql.MasterDetailInfo();
             DevExpress.DataAccess.Sql.RelationColumnInfo relationColumnInfo6 = new DevExpress.DataAccess.Sql.RelationColumnInfo();
             this.TopMargin = new DevExpress.XtraReports.UI.TopMarginBand();
-            this.xrLabel21 = new DevExpress.XtraReports.UI.XRLabel();
-            this.xrLine2 = new DevExpress.XtraReports.UI.XRLine();
-            this.xrPictureBox2 = new DevExpress.XtraReports.UI.XRPictureBox();
-            this.vendorTable = new DevExpress.XtraReports.UI.XRTable();
-            this.vendorNameRow = new DevExpress.XtraReports.UI.XRTableRow();
-            this.vendorName = new DevExpress.XtraReports.UI.XRTableCell();
-            this.vendorContactNameRow = new DevExpress.XtraReports.UI.XRTableRow();
-            this.vendorContactName = new DevExpress.XtraReports.UI.XRTableCell();
-            this.vendorAddressRow = new DevExpress.XtraReports.UI.XRTableRow();
-            this.vendorAddress = new DevExpress.XtraReports.UI.XRTableCell();
-            this.vendorCityRow = new DevExpress.XtraReports.UI.XRTableRow();
-            this.vendorCity = new DevExpress.XtraReports.UI.XRTableCell();
-            this.vendorEmailRow = new DevExpress.XtraReports.UI.XRTableRow();
-            this.vendorEmail = new DevExpress.XtraReports.UI.XRTableCell();
             this.BottomMargin = new DevExpress.XtraReports.UI.BottomMarginBand();
             this.Detail = new DevExpress.XtraReports.UI.DetailBand();
             this.xrLine1 = new DevExpress.XtraReports.UI.XRLine();
@@ -236,7 +222,21 @@
             this.xrPictureBox4 = new DevExpress.XtraReports.UI.XRPictureBox();
             this.xrPictureBox5 = new DevExpress.XtraReports.UI.XRPictureBox();
             this.calculatedField1 = new DevExpress.XtraReports.UI.CalculatedField();
-            ((System.ComponentModel.ISupportInitialize)(this.vendorTable)).BeginInit();
+            this.ReportHeader = new DevExpress.XtraReports.UI.ReportHeaderBand();
+            this.vendorTable = new DevExpress.XtraReports.UI.XRTable();
+            this.vendorNameRow = new DevExpress.XtraReports.UI.XRTableRow();
+            this.vendorName = new DevExpress.XtraReports.UI.XRTableCell();
+            this.vendorContactNameRow = new DevExpress.XtraReports.UI.XRTableRow();
+            this.vendorContactName = new DevExpress.XtraReports.UI.XRTableCell();
+            this.vendorAddressRow = new DevExpress.XtraReports.UI.XRTableRow();
+            this.vendorAddress = new DevExpress.XtraReports.UI.XRTableCell();
+            this.vendorCityRow = new DevExpress.XtraReports.UI.XRTableRow();
+            this.vendorCity = new DevExpress.XtraReports.UI.XRTableCell();
+            this.vendorEmailRow = new DevExpress.XtraReports.UI.XRTableRow();
+            this.vendorEmail = new DevExpress.XtraReports.UI.XRTableCell();
+            this.xrPictureBox2 = new DevExpress.XtraReports.UI.XRPictureBox();
+            this.copyHeadingLabel = new DevExpress.XtraReports.UI.XRLabel();
+            this.xrLine2 = new DevExpress.XtraReports.UI.XRLine();
             ((System.ComponentModel.ISupportInitialize)(this.invoiceDatesTable)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.invoiceNumberTable)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.customerTable)).BeginInit();
@@ -247,170 +247,14 @@
             ((System.ComponentModel.ISupportInitialize)(this.invTotalTable)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.NewTaxTable)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.txblTbl)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.vendorTable)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this)).BeginInit();
             // 
             // TopMargin
             // 
-            this.TopMargin.Controls.AddRange(new DevExpress.XtraReports.UI.XRControl[] {
-            this.xrLabel21,
-            this.xrLine2,
-            this.xrPictureBox2,
-            this.vendorTable});
-            this.TopMargin.HeightF = 147.25F;
+            this.TopMargin.HeightF = 23.43336F;
             this.TopMargin.Name = "TopMargin";
             this.TopMargin.SnapLinePadding = new DevExpress.XtraPrinting.PaddingInfo(10, 10, 10, 0, 100F);
-            // 
-            // xrLabel21
-            // 
-            this.xrLabel21.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
-            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "\'GSTIN - \'+[ORG_THIS_COMPANY_VIEW].[GST_NBR]")});
-            this.xrLabel21.Font = new DevExpress.Drawing.DXFont("Arial", 8F, DevExpress.Drawing.DXFontStyle.Bold);
-            this.xrLabel21.LocationFloat = new DevExpress.Utils.PointFloat(478F, 124.9667F);
-            this.xrLabel21.Multiline = true;
-            this.xrLabel21.Name = "xrLabel21";
-            this.xrLabel21.Padding = new DevExpress.XtraPrinting.PaddingInfo(2, 2, 0, 0, 100F);
-            this.xrLabel21.SizeF = new System.Drawing.SizeF(261.9999F, 2F);
-            this.xrLabel21.StylePriority.UseFont = false;
-            this.xrLabel21.StylePriority.UseTextAlignment = false;
-            this.xrLabel21.Text = "xrLabel21";
-            this.xrLabel21.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleRight;
-            // 
-            // xrLine2
-            // 
-            this.xrLine2.ForeColor = System.Drawing.Color.Gold;
-            this.xrLine2.LineWidth = 2F;
-            this.xrLine2.LocationFloat = new DevExpress.Utils.PointFloat(2.000122F, 145.1667F);
-            this.xrLine2.Name = "xrLine2";
-            this.xrLine2.SizeF = new System.Drawing.SizeF(739.9999F, 2.083333F);
-            this.xrLine2.StylePriority.UseForeColor = false;
-            // 
-            // xrPictureBox2
-            // 
-            this.xrPictureBox2.ImageSource = new DevExpress.XtraPrinting.Drawing.ImageSource("img", resources.GetString("xrPictureBox2.ImageSource"));
-            this.xrPictureBox2.LocationFloat = new DevExpress.Utils.PointFloat(640.5311F, 44.16667F);
-            this.xrPictureBox2.Name = "xrPictureBox2";
-            this.xrPictureBox2.SizeF = new System.Drawing.SizeF(99.46887F, 69.60001F);
-            this.xrPictureBox2.Sizing = DevExpress.XtraPrinting.ImageSizeMode.ZoomImage;
-            // 
-            // vendorTable
-            // 
-            this.vendorTable.LocationFloat = new DevExpress.Utils.PointFloat(0F, 44.16667F);
-            this.vendorTable.Name = "vendorTable";
-            this.vendorTable.Rows.AddRange(new DevExpress.XtraReports.UI.XRTableRow[] {
-            this.vendorNameRow,
-            this.vendorContactNameRow,
-            this.vendorAddressRow,
-            this.vendorCityRow,
-            this.vendorEmailRow});
-            this.vendorTable.SizeF = new System.Drawing.SizeF(425.9908F, 101F);
-            // 
-            // vendorNameRow
-            // 
-            this.vendorNameRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
-            this.vendorName});
-            this.vendorNameRow.Name = "vendorNameRow";
-            this.vendorNameRow.Weight = 1D;
-            // 
-            // vendorName
-            // 
-            this.vendorName.CanShrink = true;
-            this.vendorName.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
-            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[company_name]")});
-            this.vendorName.Font = new DevExpress.Drawing.DXFont("Segoe UI", 10F, DevExpress.Drawing.DXFontStyle.Bold);
-            this.vendorName.ForeColor = System.Drawing.Color.RoyalBlue;
-            this.vendorName.Name = "vendorName";
-            this.vendorName.StylePriority.UseFont = false;
-            this.vendorName.StylePriority.UseForeColor = false;
-            this.vendorName.StylePriority.UsePadding = false;
-            this.vendorName.StylePriority.UseTextAlignment = false;
-            this.vendorName.Text = "MATHA THANGA MALIGAI";
-            this.vendorName.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
-            this.vendorName.Weight = 1D;
-            // 
-            // vendorContactNameRow
-            // 
-            this.vendorContactNameRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
-            this.vendorContactName});
-            this.vendorContactNameRow.Name = "vendorContactNameRow";
-            this.vendorContactNameRow.Weight = 1D;
-            // 
-            // vendorContactName
-            // 
-            this.vendorContactName.CanShrink = true;
-            this.vendorContactName.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
-            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[TAGLINE]")});
-            this.vendorContactName.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F, DevExpress.Drawing.DXFontStyle.Bold);
-            this.vendorContactName.ForeColor = System.Drawing.Color.Blue;
-            this.vendorContactName.Name = "vendorContactName";
-            this.vendorContactName.StylePriority.UseFont = false;
-            this.vendorContactName.StylePriority.UseForeColor = false;
-            this.vendorContactName.StylePriority.UsePadding = false;
-            this.vendorContactName.StylePriority.UseTextAlignment = false;
-            this.vendorContactName.Text = "PURITY IS OUR QUALITY";
-            this.vendorContactName.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
-            this.vendorContactName.Weight = 1D;
-            // 
-            // vendorAddressRow
-            // 
-            this.vendorAddressRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
-            this.vendorAddress});
-            this.vendorAddressRow.Name = "vendorAddressRow";
-            this.vendorAddressRow.Weight = 1D;
-            // 
-            // vendorAddress
-            // 
-            this.vendorAddress.CanShrink = true;
-            this.vendorAddress.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
-            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", resources.GetString("vendorAddress.ExpressionBindings"))});
-            this.vendorAddress.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F);
-            this.vendorAddress.Name = "vendorAddress";
-            this.vendorAddress.StylePriority.UseFont = false;
-            this.vendorAddress.StylePriority.UseTextAlignment = false;
-            this.vendorAddress.Text = "North Street, Marthandam, Kanyakumari Dist. Tamilnadu";
-            this.vendorAddress.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
-            this.vendorAddress.Weight = 1D;
-            // 
-            // vendorCityRow
-            // 
-            this.vendorCityRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
-            this.vendorCity});
-            this.vendorCityRow.Name = "vendorCityRow";
-            this.vendorCityRow.Weight = 1D;
-            // 
-            // vendorCity
-            // 
-            this.vendorCity.CanShrink = true;
-            this.vendorCity.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
-            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[CONTACT_NBR1]+\',\'+[ORG_THIS_COMPANY_VIEW].[CONTACT_NBR2]" +
-                    "")});
-            this.vendorCity.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F);
-            this.vendorCity.Multiline = true;
-            this.vendorCity.Name = "vendorCity";
-            this.vendorCity.StylePriority.UseFont = false;
-            this.vendorCity.StylePriority.UseTextAlignment = false;
-            this.vendorCity.Text = "Ph: 04651-272474, Mob:7373088916, 09446419916\r\n";
-            this.vendorCity.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
-            this.vendorCity.Weight = 1D;
-            // 
-            // vendorEmailRow
-            // 
-            this.vendorEmailRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
-            this.vendorEmail});
-            this.vendorEmailRow.Name = "vendorEmailRow";
-            this.vendorEmailRow.Weight = 1D;
-            // 
-            // vendorEmail
-            // 
-            this.vendorEmail.CanShrink = true;
-            this.vendorEmail.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
-            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[EMAIL_ID]")});
-            this.vendorEmail.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F);
-            this.vendorEmail.Name = "vendorEmail";
-            this.vendorEmail.StylePriority.UseFont = false;
-            this.vendorEmail.StylePriority.UseTextAlignment = false;
-            this.vendorEmail.Text = "Email: mathathangamaligai@gmail.com";
-            this.vendorEmail.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
-            this.vendorEmail.Weight = 1D;
             // 
             // BottomMargin
             // 
@@ -423,17 +267,16 @@
             this.invoiceDatesTable,
             this.invoiceNumberTable,
             this.customerTable});
-            this.Detail.HeightF = 90F;
-            this.Detail.KeepTogether = true;
-            this.Detail.KeepTogetherWithDetailReports = true;
+            this.Detail.HeightF = 94.16666F;
+            this.Detail.HierarchyPrintOptions.KeepTogetherWithFirstChild = false;
             this.Detail.Name = "Detail";
-            this.Detail.SnapLinePadding = new DevExpress.XtraPrinting.PaddingInfo(10, 10, 0, 10, 100F);
+            this.Detail.SnapLinePadding = new DevExpress.XtraPrinting.PaddingInfo(0, 0, 0, 0, 100F);
             // 
             // xrLine1
             // 
             this.xrLine1.ForeColor = System.Drawing.Color.Gold;
             this.xrLine1.LineWidth = 2F;
-            this.xrLine1.LocationFloat = new DevExpress.Utils.PointFloat(0.0001271566F, 87.91666F);
+            this.xrLine1.LocationFloat = new DevExpress.Utils.PointFloat(0.0001271566F, 89.99999F);
             this.xrLine1.Name = "xrLine1";
             this.xrLine1.SizeF = new System.Drawing.SizeF(739.9999F, 2.083333F);
             this.xrLine1.StylePriority.UseForeColor = false;
@@ -519,7 +362,7 @@
             // 
             // customerTable
             // 
-            this.customerTable.LocationFloat = new DevExpress.Utils.PointFloat(2.000127F, 1.525879E-05F);
+            this.customerTable.LocationFloat = new DevExpress.Utils.PointFloat(2.000127F, 1.458344F);
             this.customerTable.Name = "customerTable";
             this.customerTable.Rows.AddRange(new DevExpress.XtraReports.UI.XRTableRow[] {
             this.CusNameAddRow,
@@ -670,6 +513,9 @@
             this.customerGSTIN.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
             this.gstinLbl,
             this.xrTableCell30});
+            this.customerGSTIN.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
+            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Visible", "IIF([ORG_CUSTOMER_ADDRESS_VIEW].[GSTIN_NBR] IS NOT NULL AND [ORG_CUSTOMER_ADDRESS" +
+                    "_VIEW].[GSTIN_NBR] <> \'\', TRUE, FALSE)")});
             this.customerGSTIN.Name = "customerGSTIN";
             this.customerGSTIN.Weight = 1D;
             // 
@@ -1326,7 +1172,7 @@
             // 
             this.pInvNbr.Description = "Parameter1";
             this.pInvNbr.Name = "pInvNbr";
-            this.pInvNbr.ValueInfo = "Bc-11242";
+            this.pInvNbr.ValueInfo = "DM-01779";
             // 
             // DetailReport2
             // 
@@ -2489,6 +2335,169 @@
             this.calculatedField1.Name = "calculatedField1";
             this.calculatedField1.GetValue += new DevExpress.XtraReports.UI.GetValueEventHandler(this.CalculatedField1_GetValue);
             // 
+            // ReportHeader
+            // 
+            this.ReportHeader.Controls.AddRange(new DevExpress.XtraReports.UI.XRControl[] {
+            this.xrLine2,
+            this.copyHeadingLabel,
+            this.xrPictureBox2,
+            this.vendorTable});
+            this.ReportHeader.HeightF = 105.9F;
+            this.ReportHeader.Name = "ReportHeader";
+            // 
+            // vendorTable
+            // 
+            this.vendorTable.LocationFloat = new DevExpress.Utils.PointFloat(0F, 0F);
+            this.vendorTable.Name = "vendorTable";
+            this.vendorTable.Rows.AddRange(new DevExpress.XtraReports.UI.XRTableRow[] {
+            this.vendorNameRow,
+            this.vendorContactNameRow,
+            this.vendorAddressRow,
+            this.vendorCityRow,
+            this.vendorEmailRow});
+            this.vendorTable.SizeF = new System.Drawing.SizeF(425.9908F, 101F);
+            // 
+            // vendorNameRow
+            // 
+            this.vendorNameRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
+            this.vendorName});
+            this.vendorNameRow.Name = "vendorNameRow";
+            this.vendorNameRow.Weight = 1D;
+            // 
+            // vendorName
+            // 
+            this.vendorName.CanShrink = true;
+            this.vendorName.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
+            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[company_name]")});
+            this.vendorName.Font = new DevExpress.Drawing.DXFont("Segoe UI", 10F, DevExpress.Drawing.DXFontStyle.Bold);
+            this.vendorName.ForeColor = System.Drawing.Color.RoyalBlue;
+            this.vendorName.Name = "vendorName";
+            this.vendorName.StylePriority.UseFont = false;
+            this.vendorName.StylePriority.UseForeColor = false;
+            this.vendorName.StylePriority.UsePadding = false;
+            this.vendorName.StylePriority.UseTextAlignment = false;
+            this.vendorName.Text = "MATHA THANGA MALIGAI";
+            this.vendorName.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
+            this.vendorName.Weight = 1D;
+            // 
+            // vendorContactNameRow
+            // 
+            this.vendorContactNameRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
+            this.vendorContactName});
+            this.vendorContactNameRow.Name = "vendorContactNameRow";
+            this.vendorContactNameRow.Weight = 1D;
+            // 
+            // vendorContactName
+            // 
+            this.vendorContactName.CanShrink = true;
+            this.vendorContactName.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
+            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[TAGLINE]")});
+            this.vendorContactName.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F, DevExpress.Drawing.DXFontStyle.Bold);
+            this.vendorContactName.ForeColor = System.Drawing.Color.Blue;
+            this.vendorContactName.Name = "vendorContactName";
+            this.vendorContactName.StylePriority.UseFont = false;
+            this.vendorContactName.StylePriority.UseForeColor = false;
+            this.vendorContactName.StylePriority.UsePadding = false;
+            this.vendorContactName.StylePriority.UseTextAlignment = false;
+            this.vendorContactName.Text = "PURITY IS OUR QUALITY";
+            this.vendorContactName.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
+            this.vendorContactName.Weight = 1D;
+            // 
+            // vendorAddressRow
+            // 
+            this.vendorAddressRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
+            this.vendorAddress});
+            this.vendorAddressRow.Name = "vendorAddressRow";
+            this.vendorAddressRow.Weight = 1D;
+            // 
+            // vendorAddress
+            // 
+            this.vendorAddress.CanShrink = true;
+            this.vendorAddress.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
+            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", resources.GetString("vendorAddress.ExpressionBindings"))});
+            this.vendorAddress.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F);
+            this.vendorAddress.Name = "vendorAddress";
+            this.vendorAddress.StylePriority.UseFont = false;
+            this.vendorAddress.StylePriority.UseTextAlignment = false;
+            this.vendorAddress.Text = "North Street, Marthandam, Kanyakumari Dist. Tamilnadu";
+            this.vendorAddress.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
+            this.vendorAddress.Weight = 1D;
+            // 
+            // vendorCityRow
+            // 
+            this.vendorCityRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
+            this.vendorCity});
+            this.vendorCityRow.Name = "vendorCityRow";
+            this.vendorCityRow.Weight = 1D;
+            // 
+            // vendorCity
+            // 
+            this.vendorCity.CanShrink = true;
+            this.vendorCity.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
+            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[CONTACT_NBR1]+\',\'+[ORG_THIS_COMPANY_VIEW].[CONTACT_NBR2]" +
+                    "")});
+            this.vendorCity.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F);
+            this.vendorCity.Multiline = true;
+            this.vendorCity.Name = "vendorCity";
+            this.vendorCity.StylePriority.UseFont = false;
+            this.vendorCity.StylePriority.UseTextAlignment = false;
+            this.vendorCity.Text = "Ph: 04651-272474, Mob:7373088916, 09446419916\r\n";
+            this.vendorCity.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
+            this.vendorCity.Weight = 1D;
+            // 
+            // vendorEmailRow
+            // 
+            this.vendorEmailRow.Cells.AddRange(new DevExpress.XtraReports.UI.XRTableCell[] {
+            this.vendorEmail});
+            this.vendorEmailRow.Name = "vendorEmailRow";
+            this.vendorEmailRow.Weight = 1D;
+            // 
+            // vendorEmail
+            // 
+            this.vendorEmail.CanShrink = true;
+            this.vendorEmail.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
+            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[ORG_THIS_COMPANY_VIEW].[EMAIL_ID]+ \'    \' + \'GSTIN - \'+[ORG_THIS_COMPANY_VIEW].[" +
+                    "GST_NBR]\n")});
+            this.vendorEmail.Font = new DevExpress.Drawing.DXFont("Times New Roman", 8F);
+            this.vendorEmail.Name = "vendorEmail";
+            this.vendorEmail.StylePriority.UseFont = false;
+            this.vendorEmail.StylePriority.UseTextAlignment = false;
+            this.vendorEmail.Text = "Email: mathathangamaligai@gmail.com";
+            this.vendorEmail.TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleLeft;
+            this.vendorEmail.Weight = 1D;
+            // 
+            // xrPictureBox2
+            // 
+            this.xrPictureBox2.ImageSource = new DevExpress.XtraPrinting.Drawing.ImageSource("img", resources.GetString("xrPictureBox2.ImageSource"));
+            this.xrPictureBox2.LocationFloat = new DevExpress.Utils.PointFloat(628.5314F, 0F);
+            this.xrPictureBox2.Name = "xrPictureBox2";
+            this.xrPictureBox2.SizeF = new System.Drawing.SizeF(106.9847F, 60.60002F);
+            this.xrPictureBox2.Sizing = DevExpress.XtraPrinting.ImageSizeMode.ZoomImage;
+            // 
+            // copyHeadingLabel
+            // 
+            this.copyHeadingLabel.Borders = DevExpress.XtraPrinting.BorderSide.None;
+            this.copyHeadingLabel.Font = new DevExpress.Drawing.DXFont("Segoe UI", 8F, DevExpress.Drawing.DXFontStyle.Bold);
+            this.copyHeadingLabel.ForeColor = System.Drawing.Color.Black;
+            this.copyHeadingLabel.LocationFloat = new DevExpress.Utils.PointFloat(519.9999F, 64.79998F);
+            this.copyHeadingLabel.Name = "copyHeadingLabel";
+            this.copyHeadingLabel.SizeF = new System.Drawing.SizeF(220F, 16F);
+            this.copyHeadingLabel.StylePriority.UseBorders = false;
+            this.copyHeadingLabel.StylePriority.UseFont = false;
+            this.copyHeadingLabel.StylePriority.UseForeColor = false;
+            this.copyHeadingLabel.StylePriority.UseTextAlignment = false;
+            this.copyHeadingLabel.Text = "SHOP COPY";
+            this.copyHeadingLabel.TextAlignment = DevExpress.XtraPrinting.TextAlignment.BottomRight;
+            // 
+            // xrLine2
+            // 
+            this.xrLine2.ForeColor = System.Drawing.Color.Gold;
+            this.xrLine2.LineWidth = 2F;
+            this.xrLine2.LocationFloat = new DevExpress.Utils.PointFloat(0.0001220703F, 101F);
+            this.xrLine2.Name = "xrLine2";
+            this.xrLine2.SizeF = new System.Drawing.SizeF(739.9999F, 2.083333F);
+            this.xrLine2.StylePriority.UseForeColor = false;
+            // 
             // InvPrint25
             // 
             this.Bands.AddRange(new DevExpress.XtraReports.UI.Band[] {
@@ -2497,20 +2506,20 @@
             this.Detail,
             this.DetailReport,
             this.DetailReport2,
-            this.ReportFooter});
+            this.ReportFooter,
+            this.ReportHeader});
             this.CalculatedFields.AddRange(new DevExpress.XtraReports.UI.CalculatedField[] {
             this.calculatedField1});
             this.ComponentStorage.AddRange(new System.ComponentModel.IComponent[] {
             this.sqlDataSource1});
             this.DataSource = this.sqlDataSource1;
             this.Font = new DevExpress.Drawing.DXFont("Arial", 9.75F);
-            this.Margins = new DevExpress.Drawing.DXMargins(52F, 58F, 147.25F, 100F);
+            this.Margins = new DevExpress.Drawing.DXMargins(52F, 58F, 23.43336F, 100F);
             this.ParameterPanelLayoutItems.AddRange(new DevExpress.XtraReports.Parameters.ParameterPanelLayoutItem[] {
             new DevExpress.XtraReports.Parameters.ParameterLayoutItem(this.pInvNbr, DevExpress.XtraReports.Parameters.Orientation.Horizontal)});
             this.Parameters.AddRange(new DevExpress.XtraReports.Parameters.Parameter[] {
             this.pInvNbr});
             this.Version = "25.1";
-            ((System.ComponentModel.ISupportInitialize)(this.vendorTable)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.invoiceDatesTable)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.invoiceNumberTable)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.customerTable)).EndInit();
@@ -2521,6 +2530,7 @@
             ((System.ComponentModel.ISupportInitialize)(this.invTotalTable)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.NewTaxTable)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.txblTbl)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.vendorTable)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this)).EndInit();
 
         }
@@ -2541,19 +2551,6 @@
         private DevExpress.XtraReports.Parameters.Parameter pInvNbr;
         private DevExpress.XtraReports.UI.DetailReportBand DetailReport2;
         private DevExpress.XtraReports.UI.DetailBand Detail3;
-        private DevExpress.XtraReports.UI.XRTable vendorTable;
-        private DevExpress.XtraReports.UI.XRTableRow vendorNameRow;
-        private DevExpress.XtraReports.UI.XRTableCell vendorName;
-        private DevExpress.XtraReports.UI.XRTableRow vendorContactNameRow;
-        private DevExpress.XtraReports.UI.XRTableCell vendorContactName;
-        private DevExpress.XtraReports.UI.XRTableRow vendorAddressRow;
-        private DevExpress.XtraReports.UI.XRTableCell vendorAddress;
-        private DevExpress.XtraReports.UI.XRTableRow vendorCityRow;
-        private DevExpress.XtraReports.UI.XRTableCell vendorCity;
-        private DevExpress.XtraReports.UI.XRTableRow vendorEmailRow;
-        private DevExpress.XtraReports.UI.XRTableCell vendorEmail;
-        private DevExpress.XtraReports.UI.XRPictureBox xrPictureBox2;
-        private DevExpress.XtraReports.UI.XRLine xrLine2;
         private DevExpress.XtraReports.UI.XRTable customerTable;
         private DevExpress.XtraReports.UI.XRTableRow CusNameAddRow;
         private DevExpress.XtraReports.UI.XRTableCell xrTableCell22;
@@ -2689,7 +2686,6 @@
         private DevExpress.XtraReports.UI.XRTableCell xrTableCell21;
         private DevExpress.XtraReports.UI.XRTableCell xrTableCell27;
         private DevExpress.XtraReports.UI.XRTableCell xrTableCell28;
-        private DevExpress.XtraReports.UI.XRLabel xrLabel21;
         private DevExpress.XtraReports.UI.XRTableCell oldGoldAmount;
         private DevExpress.XtraReports.UI.XRTableCell xrTableCell17;
         private DevExpress.XtraReports.UI.XRTableCell xrTableCell26;
@@ -2698,5 +2694,20 @@
         private DevExpress.XtraReports.UI.XRTableRow customerGSTIN;
         private DevExpress.XtraReports.UI.XRTableCell gstinLbl;
         private DevExpress.XtraReports.UI.XRTableCell xrTableCell30;
+        private DevExpress.XtraReports.UI.ReportHeaderBand ReportHeader;
+        private DevExpress.XtraReports.UI.XRLine xrLine2;
+        private DevExpress.XtraReports.UI.XRLabel copyHeadingLabel;
+        private DevExpress.XtraReports.UI.XRPictureBox xrPictureBox2;
+        private DevExpress.XtraReports.UI.XRTable vendorTable;
+        private DevExpress.XtraReports.UI.XRTableRow vendorNameRow;
+        private DevExpress.XtraReports.UI.XRTableCell vendorName;
+        private DevExpress.XtraReports.UI.XRTableRow vendorContactNameRow;
+        private DevExpress.XtraReports.UI.XRTableCell vendorContactName;
+        private DevExpress.XtraReports.UI.XRTableRow vendorAddressRow;
+        private DevExpress.XtraReports.UI.XRTableCell vendorAddress;
+        private DevExpress.XtraReports.UI.XRTableRow vendorCityRow;
+        private DevExpress.XtraReports.UI.XRTableCell vendorCity;
+        private DevExpress.XtraReports.UI.XRTableRow vendorEmailRow;
+        private DevExpress.XtraReports.UI.XRTableCell vendorEmail;
     }
 }

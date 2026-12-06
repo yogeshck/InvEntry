@@ -39,22 +39,8 @@ namespace InvEntry.Reports
                 ? (isShop ? "DUPLICATE SHOP COPY" : "DUPLICATE CUSTOMER COPY")
                 : (isShop ? "SHOP COPY" : "ORIGINAL CUSTOMER COPY");
 
-            const float labelWidth = 260F;
-
-            // Top-right corner of the page, inside the top margin.
-            var label = new DevExpress.XtraReports.UI.XRLabel
-            {
-                Text = text,
-                Font = new DevExpress.Drawing.DXFont("Segoe UI", 11F, DevExpress.Drawing.DXFontStyle.Bold),
-                TextAlignment = DevExpress.XtraPrinting.TextAlignment.MiddleRight,
-                LocationF = new System.Drawing.PointF(PageWidth - Margins.Left - Margins.Right - labelWidth, 0F),
-                SizeF = new System.Drawing.SizeF(labelWidth, 22F),
-                ForeColor = System.Drawing.Color.Black,
-                Borders = DevExpress.XtraPrinting.BorderSide.None
-            };
-
-            TopMargin.HeightF = Math.Max(TopMargin.HeightF, 26F);
-            TopMargin.Controls.Add(label);
+            // Position, size and font come from the designer control copyHeadingLabel.
+            copyHeadingLabel.Text = text;
 
             // Old Exchange table (old gold / old silver): printed on the shop copy
             // only, for the shop's records. Clearing its bindings stops the
