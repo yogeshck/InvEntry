@@ -1,0 +1,129 @@
+<UserControl x:Class="InvEntry.Views.Gstr1DocumentLinesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
+             xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
+             xmlns:dxg="http://schemas.devexpress.com/winfx/2008/xaml/grid"
+             xmlns:viewmodels="clr-namespace:InvEntry.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=viewmodels:Gstr1DocumentLinesViewModel}"
+             Width="1000" Height="560">
+
+    <!-- =====================================================
+         GSTR-1 DOCUMENT — HSN / ITEM DETAILS (popup, read-only)
+         ===================================================== -->
+
+    <UserControl.Resources>
+        <!-- Visible frame colour on dark and light dialog backgrounds -->
+        <SolidColorBrush x:Key="PopupBorderBrush" Color="#FF7A59" Opacity="0.85"/>
+    </UserControl.Resources>
+
+    <Border BorderBrush="{StaticResource PopupBorderBrush}"
+            BorderThickness="2"
+            CornerRadius="6"
+            Padding="12"
+            Margin="4">
+
+    <Grid>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- HEADER -->
+
+        <Border Grid.Row="0" Padding="0,0,0,8"
+                BorderThickness="0,0,0,1" Margin="0,0,0,8">
+            <StackPanel>
+                <TextBlock FontSize="15" FontWeight="SemiBold">
+                    <Run Text="Invoice "/>
+                    <Run Text="{Binding Document.DocumentNbr, Mode=OneWay}" FontWeight="Bold"/>
+                </TextBlock>
+                <TextBlock FontSize="11" Opacity="0.7" Margin="0,3,0,0">
+                    <Run Text="Date: "/>
+                    <Run Text="{Binding Document.DocumentDate, Mode=OneWay}"/>
+                    <Run Text="   Recipient GSTIN: "/>
+                    <Run Text="{Binding Document.RecipientGstin, Mode=OneWay}"/>
+                    <Run Text="   Category: "/>
+                    <Run Text="{Binding Document.ReturnCategory, Mode=OneWay}"/>
+                    <Run Text="   Table: "/>
+                    <Run Text="{Binding Document.Gstr1Table, Mode=OneWay}"/>
+                    <Run Text="   Lines: "/>
+                    <Run Text="{Binding Lines.Count, Mode=OneWay}"/>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- LINES GRID -->
+
+        <Grid Grid.Row="1">
+
+            <dxg:GridControl ItemsSource="{Binding Lines}"
+                             BorderThickness="0">
+
+                <dxg:GridControl.Columns>
+                    <dxg:GridColumn FieldName="LineNbr"     Header="#"           Width="45"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="HsnCode"     Header="HSN"         Width="100" ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="Description" Header="Description" Width="280" ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="Quantity"    Header="Qty"         Width="80"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="Uom"         Header="UOM"         Width="75"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="Uqc"         Header="UQC"         Width="60"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="GstQuantity" Header="GST Qty"     Width="90"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="TaxableValue" Header="Taxable"    Width="110" ReadOnly="True">
+                        <dxg:GridColumn.EditSettings>
+                            <dxe:TextEditSettings MaskType="Numeric" Mask="n2" MaskUseAsDisplayFormat="True"
+                                                  HorizontalContentAlignment="Right"/>
+                        </dxg:GridColumn.EditSettings>
+                    </dxg:GridColumn>
+                    <dxg:GridColumn FieldName="GstRate"    Header="GST %"       Width="70"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="CgstRate"   Header="CGST %"      Width="70"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="CgstAmount" Header="CGST"        Width="95"  ReadOnly="True">
+                        <dxg:GridColumn.EditSettings>
+                            <dxe:TextEditSettings MaskType="Numeric" Mask="n2" MaskUseAsDisplayFormat="True"
+                                                  HorizontalContentAlignment="Right"/>
+                        </dxg:GridColumn.EditSettings>
+                    </dxg:GridColumn>
+                    <dxg:GridColumn FieldName="SgstRate"   Header="SGST %"      Width="70"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="SgstAmount" Header="SGST"        Width="95"  ReadOnly="True">
+                        <dxg:GridColumn.EditSettings>
+                            <dxe:TextEditSettings MaskType="Numeric" Mask="n2" MaskUseAsDisplayFormat="True"
+                                                  HorizontalContentAlignment="Right"/>
+                        </dxg:GridColumn.EditSettings>
+                    </dxg:GridColumn>
+                    <dxg:GridColumn FieldName="IgstRate"   Header="IGST %"      Width="70"  ReadOnly="True"/>
+                    <dxg:GridColumn FieldName="IgstAmount" Header="IGST"        Width="95"  ReadOnly="True">
+                        <dxg:GridColumn.EditSettings>
+                            <dxe:TextEditSettings MaskType="Numeric" Mask="n2" MaskUseAsDisplayFormat="True"
+                                                  HorizontalContentAlignment="Right"/>
+                        </dxg:GridColumn.EditSettings>
+                    </dxg:GridColumn>
+                </dxg:GridControl.Columns>
+
+                <dxg:GridControl.View>
+                    <dxg:TableView ShowGroupPanel="False"
+                                   ShowIndicator="False"
+                                   AllowEditing="False"
+                                   AllowGrouping="False"
+                                   AutoWidth="False"
+                                   NavigationStyle="Row"
+                                   VerticalScrollbarVisibility="Auto"
+                                   HorizontalScrollbarVisibility="Auto"/>
+                </dxg:GridControl.View>
+
+            </dxg:GridControl>
+
+            <TextBlock Text="{Binding ErrorMessage}"
+                       Foreground="Red" TextWrapping="Wrap"
+                       Margin="12" VerticalAlignment="Top"/>
+
+        </Grid>
+
+    </Grid>
+
+    </Border>
+
+</UserControl>

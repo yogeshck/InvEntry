@@ -123,6 +123,7 @@ public sealed class Bootstrapper
                  .AddTransient<CustomerEditViewModel>()
                  .AddTransient<CustomerOrderSummaryViewModel>()
                  .AddTransient<Gstr1LineCorrectionViewModel>()
+                 .AddTransient<Gstr1DocumentLinesViewModel>()
                  .AddTransient<DraftInvoicePickerViewModel>()
                  .AddTransient<DraftInvoicePickerView>()
                  .AddTransient<DraftInvoiceListViewModel>()

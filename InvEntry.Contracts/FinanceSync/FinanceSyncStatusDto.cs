@@ -11,6 +11,10 @@ public sealed class FinanceSyncStatusDto
 {
     public DateTime CheckedOn { get; set; }
 
+    /// <summary>FinanceTracker synchronization is switched on in the server settings.
+    /// When false, no sync problems are reported.</summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>OK, ATTENTION (something for a user to do) or PROBLEM (needs the administrator).</summary>
     public string OverallState { get; set; } = FinanceSyncOverallStates.Ok;
 

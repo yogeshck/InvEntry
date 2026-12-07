@@ -47,6 +47,19 @@ public sealed class FinanceSyncStatusService
 
     public async Task<FinanceSyncStatusDto> GetAsync(CancellationToken token)
     {
+        // Switched off: nothing is being synchronized, so there is no problem to report
+        // and the user is not told that the automatic sync "is not running".
+        if (!_options.Enabled)
+        {
+            return new FinanceSyncStatusDto
+            {
+                CheckedOn = DateTime.Now,
+                Enabled = false,
+                OverallState = FinanceSyncOverallStates.Ok,
+                Headline = "Finance sync is switched off on the InvEntry server."
+            };
+        }
+
         var nowLocal = DateTime.Now;
         var nowUtc = DateTime.UtcNow;
         var suspenseFrom = nowLocal - SuspenseLookBack;

@@ -83,6 +83,7 @@ public partial class Gstr1ReturnViewModel : ObservableObject
         _documents = new();
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ShowDocumentLinesCommand))]
     private Gstr1DocumentResponse? _selectedDocument;
 
     [ObservableProperty]
@@ -114,12 +115,12 @@ public partial class Gstr1ReturnViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ExportGstr1PdfCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportGstr1ExcelCommand))]
     [NotifyCanExecuteChangedFor(nameof(CorrectIssueCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowDocumentLinesCommand))]
     [NotifyPropertyChangedFor(nameof(CanChangeScope))]
     private bool _isBusy;
 
     [ObservableProperty]
     private string? _statusMessage;
-
 
     // =========================================================
     // EXPORT STATE AND COMMAND
@@ -553,15 +554,11 @@ public partial class Gstr1ReturnViewModel : ObservableObject
             Categories = new ObservableCollection<Gstr1CategorySummaryResponse>(Summary?.Categories ?? []);
             _monthlyDocuments = await documentsTask ?? [];
 
-            // Documents remain hidden until the operator chooses the exact
-            // ReturnCategory/Gstr1Table summary row.
+            // Show every document of the month by default; the category
+            // filter (summary row or filter box) narrows it.
             SelectedCategory = null;
-            Documents.Clear();
-            SelectedDocument = null;
-            DocumentLines.Clear();
-            DocumentsEmptyMessage = "Select a category above to view its documents.";
-            ShowDocumentsEmptyState = true;
-            StatusMessage = $"GSTR-1 summary loaded for {ReturnPeriodDisplay}. Select a category to view documents.";
+            ApplyCategoryFilter();
+            StatusMessage = $"GSTR-1 loaded for {ReturnPeriodDisplay}. {Documents.Count:N0} document(s).";
         }
         catch (Exception ex)
         {
@@ -594,34 +591,71 @@ public partial class Gstr1ReturnViewModel : ObservableObject
 
     partial void OnSelectedCategoryChanged(Gstr1CategorySummaryResponse? value)
     {
+        ApplyCategoryFilter();
+    }
+
+    /// <summary>
+    /// Filters the document grid by <see cref="SelectedCategory"/>.
+    /// A null selection ("All categories") shows every document of the month.
+    /// The category summary grid and the category filter box both drive this.
+    /// </summary>
+    private void ApplyCategoryFilter()
+    {
         _documentLinesVersion++;
         SelectedDocument = null;
         DocumentLines.Clear();
         Documents.Clear();
 
-        if (value is null)
-        {
-            DocumentsEmptyMessage = "Select a category above to view its documents.";
-            ShowDocumentsEmptyState = true;
-            return;
-        }
+        var value = SelectedCategory;
 
-        var matches = _monthlyDocuments.Where(document =>
-            string.Equals(document.ReturnCategory?.Trim(), value.Category?.Trim(),
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(document.Gstr1Table?.Trim(), value.Gstr1Table?.Trim(),
-                StringComparison.OrdinalIgnoreCase));
+        IEnumerable<Gstr1DocumentResponse> matches = value is null
+            ? _monthlyDocuments
+            : _monthlyDocuments.Where(document =>
+                string.Equals(document.ReturnCategory?.Trim(), value.Category?.Trim(),
+                    StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(document.Gstr1Table?.Trim(), value.Gstr1Table?.Trim(),
+                    StringComparison.OrdinalIgnoreCase));
 
         foreach (var document in matches)
             Documents.Add(document);
 
+        var label = value is null
+            ? "All categories"
+            : $"{value.Category}" + (string.IsNullOrWhiteSpace(value.Gstr1Table) ? string.Empty : $" (Table {value.Gstr1Table})");
+
         ShowDocumentsEmptyState = Documents.Count == 0;
         DocumentsEmptyMessage = Documents.Count == 0
-            ? "No documents found for the selected category."
+            ? $"No documents found for {label}."
             : string.Empty;
         StatusMessage = Documents.Count == 0
-            ? $"No documents found for {value.Category}."
-            : $"{Documents.Count:N0} {value.Category} document(s).";
+            ? $"No documents found for {label}."
+            : $"{Documents.Count:N0} document(s) — {label}.";
+    }
+
+    // =========================================================
+    // DOCUMENT DETAILS POPUP (HSN / ITEM LINES)
+    // =========================================================
+
+    private bool CanShowDocumentLines() => SelectedDocument is not null && !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanShowDocumentLines))]
+    private async Task ShowDocumentLines()
+    {
+        if (SelectedDocument is not { } document)
+            return;
+
+        try
+        {
+            await _dialogService.ShowGstr1DocumentLinesAsync(
+                document,
+                SupplierGstin,
+                ReturnPeriod);
+        }
+        catch (Exception ex)
+        {
+            _messageBoxService.ShowMessage(ex.Message, "GSTR-1 Document",
+                MessageButton.OK, MessageIcon.Error);
+        }
     }
 
     // =========================================================

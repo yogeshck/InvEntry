@@ -184,6 +184,22 @@ public partial class FinanceSyncStatusViewModel : ObservableObject
 
     private void Apply(FinanceSyncStatusDto status)
     {
+        if (!status.Enabled)
+        {
+            // Sync is switched off in the server settings: show a neutral state, never PROBLEM.
+            OverallState = FinanceSyncOverallStates.Ok;
+            Headline = status.Headline;
+            SendableCount = 0;
+            CheckedOnText = string.Empty;
+            AutomaticSyncText = "Finance sync is switched off.";
+            Items.Clear();
+            Issues.Clear();
+            StatusBarText = "Finance sync: off";
+            OnPropertyChanged(nameof(HasItems));
+            OnPropertyChanged(nameof(HasIssues));
+            return;
+        }
+
         OverallState = status.OverallState;
         Headline = status.Headline;
         SendableCount = status.SendableCount;
