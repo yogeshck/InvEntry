@@ -150,6 +150,7 @@ if (financeTrackerEnabled && string.IsNullOrWhiteSpace(builder.Configuration[
 
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IStockMovementService, StockMovementService>();
+builder.Services.AddScoped<DataAccess.Services.StockList.IDailyStockListService, DataAccess.Services.StockList.DailyStockListService>();
 builder.Services.AddScoped<IVoucherNumberService, VoucherNumberService>();
 builder.Services.AddScoped<IAuditIdentityProvider, AuditIdentityProvider>();
 builder.Services.AddScoped<ICustomerOrderWorkflow, CustomerOrderWorkflow>();

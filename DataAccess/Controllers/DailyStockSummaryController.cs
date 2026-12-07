@@ -1,5 +1,6 @@
 ﻿using DataAccess.Models;
 using DataAccess.Repository;
+using DataAccess.Services.StockList;
 using InvEntry.Utils.Options;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,15 +13,29 @@ namespace DataAccess.Controllers
         private readonly IRepositoryBase<DailyStockSummary> _dailyStockSummary;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<DailyStockSummaryController> _logger;
+        private readonly IDailyStockListService _dailyStockListService;
 
         public DailyStockSummaryController(
             IRepositoryBase<DailyStockSummary> dailyStockSummaryRepo,
             IUnitOfWork unitOfWork,
-            ILogger<DailyStockSummaryController> logger)
+            ILogger<DailyStockSummaryController> logger,
+            IDailyStockListService dailyStockListService)
         {
             _dailyStockSummary = dailyStockSummaryRepo;
             _unitOfWork = unitOfWork;
             _logger = logger;
+            _dailyStockListService = dailyStockListService;
+        }
+
+        // POST: api/dailyStockSummary/stocklist
+        [HttpPost("stocklist")]
+        public async Task<IActionResult> StockList(
+            [FromBody] StockListRequest request,
+            CancellationToken ct)
+        {
+            var result = await _dailyStockListService.GetAsync(request, ct);
+
+            return Ok(result);
         }
 
         // GET: api/dailyStockSummary

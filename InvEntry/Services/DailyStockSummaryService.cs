@@ -19,6 +19,8 @@ namespace InvEntry.Services
 
         Task UpdateDailyStockSummary(DailyStockSummary dailyStockSummary);
 
+        Task<StockListResponse> GetStockList(StockListRequest request);
+
     }
 
     public class DailyStockSummaryService : IDailyStockSummaryService
@@ -56,6 +58,12 @@ namespace InvEntry.Services
             await _mijmsApiService.Post($"api/dailyStockSummary/", dailyStockSummary);
         }
 */
+        public async Task<StockListResponse> GetStockList(StockListRequest request)
+        {
+            return await _mijmsApiService.Post<StockListRequest, StockListResponse>(
+                "api/dailyStockSummary/stocklist", request);
+        }
+
         public async Task UpdateDailyStockSummary(DailyStockSummary dailyStockSummary)
         {
             await _mijmsApiService.Put($"api/dailyStockSummary/{dailyStockSummary.GKey}", dailyStockSummary);

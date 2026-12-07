@@ -795,6 +795,11 @@
                                                             Tag="{dx:DXImage 'SvgImages/Chart/ChartType_Stock.svg'}"
                                                             HideMenuWhenSelected="True" />
 
+                    <dxwui:HamburgerSubMenuNavigationButton NavigationTargetType="{x:Type views:StockListView}"
+                                                            Content="Stock List"
+                                                            Tag="{dx:DXImage 'SvgImages/Chart/ChartType_Stock.svg'}"
+                                                            HideMenuWhenSelected="True" />
+
                 </dxwui:HamburgerSubMenu.Items>
 
 

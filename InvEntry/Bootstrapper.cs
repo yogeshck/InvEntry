@@ -215,6 +215,7 @@ public sealed class Bootstrapper
                  .AddSingleton<CustomerOrderViewModel>()
                  .AddSingleton<DailyStockEntryViewModel>()
                  .AddSingleton<DailyStockSummaryListViewModel>()
+                 .AddSingleton<StockListViewModel>()
                  .AddSingleton<EstimateListViewModel>()
                  .AddSingleton<EstimateViewModel>()
                  .AddSingleton<GenericReportViewModel>()
