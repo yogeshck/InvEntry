@@ -24,6 +24,15 @@ namespace InvEntry.Views
 
         private void EditButton_Click(object sender, RoutedEventArgs e) => OpenEditor();
 
+        private void PurgeButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel is null)
+                return;
+
+            var window = new TransactionPurgeWindow(ViewModel.CreatePurgeEditor()) { Owner = Window.GetWindow(this) };
+            window.ShowDialog();
+        }
+
         private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => OpenEditor();
 
         private async void OpenEditor()

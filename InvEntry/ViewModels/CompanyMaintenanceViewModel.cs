@@ -14,13 +14,20 @@ public partial class CompanyMaintenanceViewModel : ObservableObject
 {
     private readonly IOrgCompanyService _orgCompanyService;
     private readonly IDatabaseBackupService _databaseBackupService;
+    private readonly ITransactionPurgeService _transactionPurgeService;
 
     public CompanyMaintenanceViewModel(IOrgCompanyService orgCompanyService,
-                                       IDatabaseBackupService databaseBackupService)
+                                       IDatabaseBackupService databaseBackupService,
+                                       ITransactionPurgeService transactionPurgeService)
     {
         _orgCompanyService = orgCompanyService;
         _databaseBackupService = databaseBackupService;
+        _transactionPurgeService = transactionPurgeService;
     }
+
+    /// <summary>Builds a fresh form for deleting old transaction records.</summary>
+    public TransactionPurgeViewModel CreatePurgeEditor() =>
+        new(_transactionPurgeService, _databaseBackupService);
 
     [ObservableProperty]
     private ObservableCollection<OrgCompany> _companies = [];

@@ -78,6 +78,8 @@
     <Folder Include="Scripts\Patches\" />
     <Folder Include="Scripts\ReferenceData\" />
     <Folder Include="Scripts\Upgrades\" />
+    <Folder Include="Scripts\Checks\" />
+    <Folder Include="SchemaGap\decisions\" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="dbo\Indexes\PRODUCT_TRANSACTION_SUMMARY.IX_PRODUCT_TRANSACTION_SUMMARY_PRODUCT_DATE.sql" />
@@ -116,6 +118,7 @@
     <Build Include="dbo\StoredProcedures\sp_rep_stock_trans_populate.sql" />
     <Build Include="dbo\StoredProcedures\Update_Stock_curday_Book.sql" />
     <Build Include="dbo\StoredProcedures\usp_GetInvoiceReceiptPivot.sql" />
+    <Build Include="dbo\StoredProcedures\usp_PurgeTransactionsBefore.sql" />
     <Build Include="dbo\Tables\ADVANCE_CLOSURE.sql" />
     <Build Include="dbo\Tables\ADVANCE_LEDGER.sql" />
     <Build Include="dbo\Tables\CUSTOMER_ADVANCE_ACCOUNT.sql" />

@@ -183,6 +183,7 @@ public sealed class Bootstrapper
                  .AddSingleton<IVoucherTypeService, VoucherTypeService>()
                  .AddSingleton<IOrgCompanyService, OrgCompanyService>()
                  .AddSingleton<IDatabaseBackupService, DatabaseBackupService>()
+                 .AddSingleton<ITransactionPurgeService, TransactionPurgeService>()
                  .AddSingleton<IGstRuleProvider, GstRuleProvider>()
                  .AddTransient<INavigationService, FrameNavigationService>()
                  .AddTransient<ReferenceLoader, ReferenceLoader>()
