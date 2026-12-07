@@ -136,6 +136,8 @@ var financeTrackerEnabled =
     builder.Configuration.GetValue<bool>("FinanceTracker:Enabled");
 builder.Services.Configure<FinanceSyncOptions>(
     builder.Configuration.GetSection(FinanceSyncOptions.SectionName));
+builder.Services.Configure<SettlementRulesOptions>(
+    builder.Configuration.GetSection(SettlementRulesOptions.SectionName));
 if (financeTrackerEnabled && string.IsNullOrWhiteSpace(builder.Configuration[
         ManagementServiceAuthenticationDefaults.ConfigurationKey]))
     throw new InvalidOperationException(

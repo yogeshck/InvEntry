@@ -14,6 +14,17 @@ public partial class InvoiceSettlementViewModel : ObservableObject
 {
     private const decimal BalanceTolerance = 0.01M;
 
+    /// <summary>
+    /// True (default): an "RD Adj" line needs an RD balance and an RD account,
+    /// and cannot exceed the account's balance. False (shops that still keep
+    /// RD manually): an "RD Adj" line is accepted with just the amount.
+    /// Set from appsettings.json SettlementRules:RequireRdBalance.
+    /// </summary>
+    public bool RequireRdBalance { get; set; } = true;
+
+    private bool IsUncheckedRdLine(string? mode) =>
+        !RequireRdBalance && IsRdAdjustmentMode(mode);
+
     // =========================================================
     // INVOICE INFORMATION
     // =========================================================
@@ -247,7 +258,8 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     private string? AdvanceAccountProblem()
     {
         var adjustmentLines = Receipts
-            .Where(x => IsAdjustmentMode(x.PaymentMode))
+            .Where(x => IsAdjustmentMode(x.PaymentMode) &&
+                        !IsUncheckedRdLine(x.PaymentMode))
             .ToList();
 
         foreach (var line in adjustmentLines)
@@ -971,7 +983,9 @@ public partial class InvoiceSettlementViewModel : ObservableObject
         if (advanceAccountProblem is not null)
         {
             ReceiptRequiringCompletion = Receipts.FirstOrDefault(x =>
-                IsAdjustmentMode(x.PaymentMode) && x.AdvanceAccountGkey is null);
+                IsAdjustmentMode(x.PaymentMode) &&
+                !IsUncheckedRdLine(x.PaymentMode) &&
+                x.AdvanceAccountGkey is null);
             ValidationMessage = advanceAccountProblem;
             return false;
         }

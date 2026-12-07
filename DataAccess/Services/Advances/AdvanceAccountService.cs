@@ -40,19 +40,22 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
     private readonly IAuditIdentityProvider _auditIdentityProvider;
     private readonly FinanceSyncService? _financeSyncService;
     private readonly FinanceSyncOptions? _financeSyncOptions;
+    private readonly bool _requireRdBalance;
 
     public AdvanceAccountService(
         MijmsContext context,
         IVoucherNumberService voucherNumberService,
         IAuditIdentityProvider auditIdentityProvider,
         FinanceSyncService? financeSyncService = null,
-        IOptions<FinanceSyncOptions>? financeSyncOptions = null)
+        IOptions<FinanceSyncOptions>? financeSyncOptions = null,
+        IOptions<SettlementRulesOptions>? settlementRules = null)
     {
         _context = context;
         _voucherNumberService = voucherNumberService;
         _auditIdentityProvider = auditIdentityProvider;
         _financeSyncService = financeSyncService;
         _financeSyncOptions = financeSyncOptions?.Value;
+        _requireRdBalance = settlementRules?.Value.RequireRdBalance ?? true;
     }
 
     /// <summary>
@@ -1189,11 +1192,15 @@ public sealed class AdvanceAccountService : IAdvanceAccountService
 
     private sealed record AccountDebit(int AccountGkey, string Mode, decimal Amount);
 
-    private static List<AccountDebit> GroupByAccount(
+    private List<AccountDebit> GroupByAccount(
         IEnumerable<InvoiceSettlementSaveModel>? lines)
     {
+        // With RequireRdBalance off, RD Adj lines are recorded on the invoice only:
+        // no account, no balance check, no debit.
         var adjustmentLines = (lines ?? Enumerable.Empty<InvoiceSettlementSaveModel>())
-            .Where(x => IsAdjustmentMode(x.PaymentMode))
+            .Where(x => IsAdjustmentMode(x.PaymentMode) &&
+                        (_requireRdBalance ||
+                         !string.Equals(x.PaymentMode?.Trim(), RdAdjMode, StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
         if (adjustmentLines.Any(x => x.AdvanceAccountGkey is null or <= 0))

@@ -1391,6 +1391,11 @@ public partial class InvoiceViewModel : ObservableObject
             settlementViewModel.PaymentModes,
             "RD Adj");
 
+        // Shops that still keep RD manually can turn the RD balance check off
+        // (appsettings.json SettlementRules:RequireRdBalance = false).
+        // Must be set before LoadAdvanceAccounts, which runs the balance check.
+        settlementViewModel.RequireRdBalance = ReadRequireRdBalance();
+
         // Advance Adj / RD Adj lines must name the customer account they use.
         settlementViewModel.LoadAdvanceAccounts(
             await LoadAdvanceAccountOptionsAsync(Header.CustGkey));
@@ -1409,6 +1414,39 @@ public partial class InvoiceViewModel : ObservableObject
             ? settlementViewModel
             : null;
 
+    }
+
+    /// <summary>
+    /// Reads SettlementRules:RequireRdBalance straight from the appsettings.json
+    /// beside the running app. Defaults to true (strict) if missing or unreadable.
+    /// </summary>
+    private static bool ReadRequireRdBalance()
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+
+            using var document = System.Text.Json.JsonDocument.Parse(
+                System.IO.File.ReadAllText(path),
+                new System.Text.Json.JsonDocumentOptions
+                {
+                    CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+                    AllowTrailingCommas = true
+                });
+
+            if (document.RootElement.TryGetProperty("SettlementRules", out var rules) &&
+                rules.TryGetProperty("RequireRdBalance", out var value) &&
+                value.ValueKind == System.Text.Json.JsonValueKind.False)
+            {
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Could not read SettlementRules from appsettings.json; RD balance check stays on.");
+        }
+
+        return true;
     }
 
     private async Task<IReadOnlyList<AdvanceAccountOption>> LoadAdvanceAccountOptionsAsync(
