@@ -25,9 +25,7 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
             <Button Content="Refresh" Width="100" Height="32" Margin="0,0,8,0" Command="{Binding RefreshCommand}" />
             <Button Content="Edit Company" Width="130" Height="32" Margin="0,0,8,0" Click="EditButton_Click" />
-            <Button Content="Backup Database" Width="150" Height="32" Margin="0,0,8,0" Command="{Binding BackupDatabaseCommand}" />
             <Button Content="Delete Old Records" Width="160" Height="32" Click="PurgeButton_Click" />
-            <TextBlock Text="{Binding BackupMessage}" Foreground="#2E7D32" VerticalAlignment="Center" Margin="16,0,0,0" />
             <TextBlock Text="{Binding Error}" Foreground="#C62828" VerticalAlignment="Center" Margin="16,0,0,0" />
         </StackPanel>
 

@@ -237,6 +237,7 @@ public sealed class Bootstrapper
                  .AddSingleton<ProductMaintenanceViewModel>()
                  .AddSingleton<VoucherTypeMaintenanceViewModel>()
                  .AddSingleton<CompanyMaintenanceViewModel>()
+                 .AddTransient<DatabaseBackupViewModel>()
                  .AddSingleton<ReferenceMaintenanceViewModel>()
                  .AddSingleton<ReceiptAccountingViewModel>()
                  .AddSingleton<ProductStockViewModel>()

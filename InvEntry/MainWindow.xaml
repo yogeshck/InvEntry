@@ -800,6 +800,11 @@
                                                             Tag="{dx:DXImage 'SvgImages/Chart/ChartType_Stock.svg'}"
                                                             HideMenuWhenSelected="True" />
 
+                    <dxwui:HamburgerSubMenuNavigationButton NavigationTargetType="{x:Type views:DatabaseBackupView}"
+                                                            Content="Database Backup"
+                                                            Tag="{dx:DXImage 'SvgImages/Business Objects/BO_Report.svg'}"
+                                                            HideMenuWhenSelected="True" />
+
                 </dxwui:HamburgerSubMenu.Items>
 
 
