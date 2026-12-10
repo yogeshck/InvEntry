@@ -26,4 +26,8 @@ public partial class DailyRate
     public DateTime? ModifiedOn { get; set; }
 
     public bool IsDisplay { get; set; }
+
+    public virtual ICollection<AdvanceClosure> AdvanceClosures { get; set; } = new List<AdvanceClosure>();
+
+    public virtual ICollection<AdvanceLedger> AdvanceLedgers { get; set; } = new List<AdvanceLedger>();
 }

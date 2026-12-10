@@ -46,4 +46,8 @@ public partial class Voucher
     public int? FundTransferRefGkey { get; set; }
 
     public DateTime? FundTransferDate { get; set; }
+
+    public virtual ICollection<AdvanceClosure> AdvanceClosures { get; set; } = new List<AdvanceClosure>();
+
+    public virtual ICollection<AdvanceLedger> AdvanceLedgers { get; set; } = new List<AdvanceLedger>();
 }

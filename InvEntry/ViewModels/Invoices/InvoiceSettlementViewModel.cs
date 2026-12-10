@@ -673,6 +673,9 @@ public partial class InvoiceSettlementViewModel : ObservableObject
             ? line.TransactionId.Trim()
             : line.OtherReference?.Trim();
 
+    // Max length of the UTR/reference kept in VOUCHER.trans_desc (last 40 of 100 characters).
+    private const int MaxPaymentReferenceLength = 40;
+
     private bool ValidateReceiptUniqueness()
     {
         if (Receipts.Count(x => IsCashMode(x.PaymentMode)) > 1)
@@ -687,6 +690,14 @@ public partial class InvoiceSettlementViewModel : ObservableObject
             if (string.IsNullOrWhiteSpace(reference))
             {
                 ValidationMessage = $"Enter a transaction/UTR or reference number for {line.PaymentMode}.";
+                return false;
+            }
+            // The voucher description keeps only the last MaxPaymentReferenceLength
+            // characters for the UTR/reference; warn here instead of failing in the backend.
+            if (reference.Length > MaxPaymentReferenceLength)
+            {
+                ValidationMessage = $"The transaction/UTR reference for {line.PaymentMode} is {reference.Length} characters. " +
+                                    $"Please shorten it to {MaxPaymentReferenceLength} characters or less.";
                 return false;
             }
             if (Receipts.Any(other => !ReferenceEquals(other, line) &&

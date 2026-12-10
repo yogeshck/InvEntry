@@ -28,4 +28,6 @@ public partial class MtblLedger
     public int? LedgerAccountCode { get; set; }
 
     public string? TransactionType { get; set; }
+
+    public virtual ICollection<CustomerAdvanceAccount> CustomerAdvanceAccounts { get; set; } = new List<CustomerAdvanceAccount>();
 }

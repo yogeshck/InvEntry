@@ -92,4 +92,6 @@ public partial class InvoiceHeader
     public string Status { get; set; } = null!;
 
     public DateTime? FinalisedOn { get; set; }
+
+    public virtual ICollection<AdvanceLedger> AdvanceLedgers { get; set; } = new List<AdvanceLedger>();
 }

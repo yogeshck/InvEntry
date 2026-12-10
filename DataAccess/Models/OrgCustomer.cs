@@ -48,4 +48,6 @@ public partial class OrgCustomer
     public string? Salutations { get; set; }
 
     public string? GstStateCode { get; set; }
+
+    public virtual ICollection<CustomerAdvanceAccount> CustomerAdvanceAccounts { get; set; } = new List<CustomerAdvanceAccount>();
 }

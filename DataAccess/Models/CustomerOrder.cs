@@ -74,4 +74,6 @@ public partial class CustomerOrder
     public int? TenantGkey { get; set; }
 
     public string? OrderRefNbr { get; set; }
+
+    public virtual ICollection<CustomerAdvanceAccount> CustomerAdvanceAccounts { get; set; } = new List<CustomerAdvanceAccount>();
 }

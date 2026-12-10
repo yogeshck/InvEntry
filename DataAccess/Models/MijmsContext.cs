@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +15,10 @@ public partial class MijmsContext : DbContext
     {
     }
 
+    public virtual DbSet<AppUser> AppUsers { get; set; }
+
+    public virtual DbSet<CustomerAdvanceBalanceCheckView> CustomerAdvanceBalanceCheckViews { get; set; }
+
     public virtual DbSet<CustomerOrder> CustomerOrders { get; set; }
 
     public virtual DbSet<CustomerOrderDbView> CustomerOrderDbViews { get; set; }
@@ -26,6 +30,8 @@ public partial class MijmsContext : DbContext
     public virtual DbSet<DailyRepStockMovement> DailyRepStockMovements { get; set; }
 
     public virtual DbSet<DailyRepStockSumryMovement> DailyRepStockSumryMovements { get; set; }
+
+    public virtual DbSet<DailySalesInvoiceReceiptDbview> DailySalesInvoiceReceiptDbviews { get; set; }
 
     public virtual DbSet<DailyStockSummary> DailyStockSummaries { get; set; }
 
@@ -131,15 +137,50 @@ public partial class MijmsContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
 #warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-    {
-        // Only when no provider was supplied (design-time tools); the API and
-        // the tests configure their own provider.
-        if (!optionsBuilder.IsConfigured)
-            optionsBuilder.UseSqlServer("Data Source=.\\SQLEXPRESS;Initial Catalog=mijms;TrustServerCertificate=True;Trusted_Connection=True");
-    }
+        => optionsBuilder.UseSqlServer("Data Source=.\\SQLEXPRESS;Initial Catalog=mijms;TrustServerCertificate=True;Trusted_Connection=True");
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<AppUser>(entity =>
+        {
+            entity.HasKey(e => e.UserId).HasName("PK__AppUsers__1788CC4C96A30D61");
+
+            entity.HasIndex(e => e.Username, "UQ__AppUsers__536C85E4C4010098").IsUnique();
+
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.FullName).HasMaxLength(128);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.PasswordHash).HasMaxLength(256);
+            entity.Property(e => e.Role).HasMaxLength(32);
+            entity.Property(e => e.Username).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<CustomerAdvanceBalanceCheckView>(entity =>
+        {
+            entity
+                .HasNoKey()
+                .ToView("CUSTOMER_ADVANCE_BALANCE_CHECK_VIEW");
+
+            entity.Property(e => e.AccountNbr)
+                .HasMaxLength(50)
+                .IsUnicode(false)
+                .HasColumnName("ACCOUNT_NBR");
+            entity.Property(e => e.AdvanceAccountGkey).HasColumnName("ADVANCE_ACCOUNT_GKEY");
+            entity.Property(e => e.CachedBalanceAmount)
+                .HasColumnType("decimal(18, 2)")
+                .HasColumnName("CACHED_BALANCE_AMOUNT");
+            entity.Property(e => e.CachedBalanceWeight)
+                .HasColumnType("decimal(18, 3)")
+                .HasColumnName("CACHED_BALANCE_WEIGHT");
+            entity.Property(e => e.CustGkey).HasColumnName("CUST_GKEY");
+            entity.Property(e => e.LedgerBalanceAmount)
+                .HasColumnType("decimal(38, 2)")
+                .HasColumnName("LEDGER_BALANCE_AMOUNT");
+            entity.Property(e => e.LedgerBalanceWeight)
+                .HasColumnType("decimal(38, 3)")
+                .HasColumnName("LEDGER_BALANCE_WEIGHT");
+        });
+
         modelBuilder.Entity<CustomerOrder>(entity =>
         {
             entity.HasKey(e => e.Gkey);
@@ -596,6 +637,31 @@ public partial class MijmsContext : DbContext
                 .IsUnicode(false)
                 .HasColumnName("PRODUCT");
             entity.Property(e => e.ReportDate).HasColumnName("REPORT_DATE");
+        });
+
+        modelBuilder.Entity<DailySalesInvoiceReceiptDbview>(entity =>
+        {
+            entity
+                .HasNoKey()
+                .ToView("DailySalesInvoiceReceiptDBView");
+
+            entity.Property(e => e.AdvanceAmt).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Bank).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Cash).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Credit).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.CreditCard).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.DebitCard).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.DiscountAmt).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Gpay).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.InvAmount).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.InvDate).HasPrecision(6);
+            entity.Property(e => e.InvNbr)
+                .HasMaxLength(50)
+                .IsUnicode(false);
+            entity.Property(e => e.Rd)
+                .HasColumnType("decimal(18, 2)")
+                .HasColumnName("RD");
+            entity.Property(e => e.Refund).HasColumnType("decimal(18, 2)");
         });
 
         modelBuilder.Entity<DailyStockSummary>(entity =>
@@ -1438,8 +1504,6 @@ public partial class MijmsContext : DbContext
 
             entity.ToTable("INVOICE_AR_RECEIPTS");
 
-            entity.HasIndex(e => e.InvoiceNbr, "IX_INVOICE_AR_RECEIPTS_INVOICE_NBR");
-
             entity.Property(e => e.Gkey).HasColumnName("gkey");
             entity.Property(e => e.AdjustedAmount)
                 .HasColumnType("decimal(18, 2)")
@@ -1517,8 +1581,6 @@ public partial class MijmsContext : DbContext
             entity.HasKey(e => e.Gkey);
 
             entity.ToTable("INVOICE_HEADER");
-
-            entity.HasIndex(e => e.InvNbr, "IX_INVOICE_HEADER_INV_NBR");
 
             entity.Property(e => e.Gkey).HasColumnName("GKEY");
             entity.Property(e => e.AdvanceAdj)
@@ -1680,8 +1742,6 @@ public partial class MijmsContext : DbContext
             entity.HasKey(e => e.Gkey);
 
             entity.ToTable("INVOICE_LINE");
-
-            entity.HasIndex(e => new { e.InvoiceId, e.Metal }, "IX_INVOICE_LINE_INVOICE_ID_METAL");
 
             entity.Property(e => e.Gkey).HasColumnName("GKEY");
             entity.Property(e => e.CreatedBy)
@@ -1950,7 +2010,7 @@ public partial class MijmsContext : DbContext
             entity.Property(e => e.TransactionType)
                 .HasMaxLength(50)
                 .IsUnicode(false)
-                .HasColumnName("transaction_type");
+                .HasColumnName("TRANSACTION_TYPE");
         });
 
         modelBuilder.Entity<MtblReference>(entity =>
@@ -2005,8 +2065,6 @@ public partial class MijmsContext : DbContext
             entity.HasKey(e => e.Gkey).HasName("PK_old_metal_transaction");
 
             entity.ToTable("OLD_METAL_TRANSACTION");
-
-            entity.HasIndex(e => e.DocRefGkey, "IX_OLD_METAL_TRANSACTION_DOC_REF_GKEY");
 
             entity.Property(e => e.Gkey).HasColumnName("gkey");
             entity.Property(e => e.CustGkey).HasColumnName("cust_gkey");
@@ -2151,7 +2209,9 @@ public partial class MijmsContext : DbContext
 
             entity.ToTable("ORG_BANK_DETAILS");
 
-            entity.Property(e => e.Gkey).HasColumnName("GKEY");
+            entity.Property(e => e.Gkey)
+                .ValueGeneratedNever()
+                .HasColumnName("GKEY");
             entity.Property(e => e.BankAccountNbr)
                 .HasMaxLength(200)
                 .IsUnicode(false)
@@ -3292,12 +3352,6 @@ public partial class MijmsContext : DbContext
 
             entity.ToTable("STOCK_ADJUSTMENT_HEADER");
 
-            entity.HasIndex(e => e.AdjustmentDate, "IX_STOCK_ADJUSTMENT_HEADER_DATE").IsDescending();
-
-            entity.HasIndex(e => new { e.Status, e.AdjustmentType }, "IX_STOCK_ADJUSTMENT_HEADER_STATUS_TYPE");
-
-            entity.HasIndex(e => e.AdjustmentNbr, "UX_STOCK_ADJUSTMENT_HEADER_ADJUSTMENT_NBR").IsUnique();
-
             entity.Property(e => e.Gkey).HasColumnName("GKEY");
             entity.Property(e => e.AdjustmentDate)
                 .HasPrecision(6)
@@ -3356,12 +3410,6 @@ public partial class MijmsContext : DbContext
             entity.HasKey(e => e.Gkey);
 
             entity.ToTable("STOCK_ADJUSTMENT_LINE");
-
-            entity.HasIndex(e => new { e.ProductGkey, e.ProductSku }, "IX_STOCK_ADJUSTMENT_LINE_PRODUCT");
-
-            entity.HasIndex(e => e.ProductStockGkey, "IX_STOCK_ADJUSTMENT_LINE_PRODUCT_STOCK").HasFilter("([PRODUCT_STOCK_GKEY] IS NOT NULL)");
-
-            entity.HasIndex(e => new { e.AdjustmentHdrGkey, e.LineNbr }, "UX_STOCK_ADJUSTMENT_LINE_HEADER_LINE").IsUnique();
 
             entity.Property(e => e.Gkey).HasColumnName("GKEY");
             entity.Property(e => e.AdjustmentHdrGkey).HasColumnName("ADJUSTMENT_HDR_GKEY");
@@ -3569,7 +3617,7 @@ public partial class MijmsContext : DbContext
 
         modelBuilder.Entity<StockVerifyScan>(entity =>
         {
-            entity.HasKey(e => e.Gkey).HasName("PK__StockVer__1630EB62F93C6C28");
+            entity.HasKey(e => e.Gkey).HasName("PK__StockVer__1630EB62E2A9B55D");
 
             entity.ToTable("StockVerifyScan");
 
@@ -3587,8 +3635,6 @@ public partial class MijmsContext : DbContext
             entity.HasKey(e => e.Gkey).HasName("PK_fin_day_book");
 
             entity.ToTable("VOUCHER");
-
-            entity.HasIndex(e => new { e.RefDocGkey, e.VoucherType, e.TransAmount }, "IX_VOUCHER_REF_DOC_GKEY_TYPE_AMOUNT");
 
             entity.Property(e => e.Gkey).HasColumnName("gkey");
             entity.Property(e => e.CbAmount)
@@ -3619,7 +3665,7 @@ public partial class MijmsContext : DbContext
                 .HasColumnName("trans_amount");
             entity.Property(e => e.TransDate).HasColumnName("trans_date");
             entity.Property(e => e.TransDesc)
-                .HasMaxLength(50)
+                .HasMaxLength(100)
                 .IsUnicode(false)
                 .HasColumnName("trans_desc");
             entity.Property(e => e.TransType)

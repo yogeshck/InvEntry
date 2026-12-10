@@ -21,10 +21,6 @@ public partial class MtblReference
 
     public bool IsActive { get; set; }
 
-    /// <summary>
-    /// Internal list used by program logic. Hidden from the Reference Data screen and
-    /// read-only in the API. Set only by developers through SQL.
-    /// </summary>
     public bool IsSystem { get; set; }
 
     public virtual ICollection<StockTransferHeader> StockTransferHeaders { get; set; } = new List<StockTransferHeader>();
