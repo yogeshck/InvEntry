@@ -54,5 +54,6 @@ namespace InvEntry.Services
     {
         public string TableName { get; set; } = string.Empty;
         public int RowCount { get; set; }
+        public string? Note { get; set; }
     }
 }

@@ -12,14 +12,18 @@ namespace InvEntry.ViewModels;
 /// <summary>One table in the purge list, with its live status.</summary>
 public partial class TransactionPurgeStepItem : ObservableObject
 {
-    public TransactionPurgeStepItem(string tableName, int rowsToDelete)
+    public TransactionPurgeStepItem(string tableName, int rowsToDelete, string? note)
     {
         TableName = tableName;
         RowsToDelete = rowsToDelete;
+        Note = note;
     }
 
     public string TableName { get; }
     public int RowsToDelete { get; }
+
+    /// <summary>Set when preview could not count this table; the live run checks it in order.</summary>
+    public string? Note { get; }
 
     [ObservableProperty]
     private int _rowsDeleted;
@@ -107,9 +111,11 @@ public partial class TransactionPurgeViewModel : ObservableObject
         {
             var result = await _purgeService.PreviewAsync(CutoffDate);
             Steps = new ObservableCollection<TransactionPurgeStepItem>(
-                result.Tables.Select(t => new TransactionPurgeStepItem(t.TableName, t.RowCount)));
+                result.Tables.Select(t => new TransactionPurgeStepItem(t.TableName, t.RowCount, t.Note)));
             Previewed = true;
-            Message = $"{result.TotalRows} rows would be deleted (before {CutoffDate:dd-MMM-yyyy}).";
+            var notes = Steps.Count(s => s.Note is not null);
+            Message = $"{result.TotalRows} rows would be deleted (before {CutoffDate:dd-MMM-yyyy})."
+                    + (notes > 0 ? $" {notes} table(s) could not be counted in preview; they are checked in order when deleting." : string.Empty);
         }
         catch (Exception ex)
         {

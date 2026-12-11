@@ -37,6 +37,7 @@
                 <DataGridTextColumn Header="Table" Binding="{Binding TableName}" Width="*" />
                 <DataGridTextColumn Header="Rows to delete" Binding="{Binding RowsToDelete}" Width="120" />
                 <DataGridTextColumn Header="Deleted" Binding="{Binding RowsDeleted}" Width="90" />
+                <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="200" />
             </DataGrid.Columns>
         </DataGrid>
 

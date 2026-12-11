@@ -53,8 +53,22 @@ namespace DataAccess.Controllers
             var rows = new List<PurgeTableCount>();
             foreach (var step in Steps)
             {
-                // Dry run: the step is counted and rolled back.
-                rows.Add(await RunStepAsync(cutoff, step, dryRun: true));
+                // Dry run: the step is counted and rolled back. Each step is checked on its own,
+                // so a step that depends on an earlier step's deletes can fail here; the live run
+                // does those in order, so a failure here is reported as a note, not a stop.
+                try
+                {
+                    rows.Add(await RunStepAsync(cutoff, step, dryRun: true));
+                }
+                catch (DbException ex)
+                {
+                    rows.Add(new PurgeTableCount
+                    {
+                        TableName = step,
+                        RowCount = 0,
+                        Note = "Not counted in preview: " + ex.Message
+                    });
+                }
             }
             return Ok(new PurgePreviewResult { CutoffDate = cutoff, Tables = rows });
         }
@@ -134,6 +148,9 @@ namespace DataAccess.Controllers
     {
         public string TableName { get; set; } = string.Empty;
         public int RowCount { get; set; }
+
+        /// <summary>Set when the table could not be counted in preview.</summary>
+        public string? Note { get; set; }
     }
 
     public class PurgePreviewResult
