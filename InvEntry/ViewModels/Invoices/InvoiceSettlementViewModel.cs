@@ -7,6 +7,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace InvEntry.ViewModels.Invoices;
 
@@ -193,6 +194,21 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     /// </summary>
     public ObservableCollection<AdvanceAccountOption> AdvanceAccounts { get; }
         = new();
+
+    /// <summary>
+    /// Opens the Advance Receipt entry popup for this customer. Set by the
+    /// invoice screen, which owns the window and reloads the accounts afterwards.
+    /// </summary>
+    public Func<Task>? OpenAdvanceReceiptEntry { get; set; }
+
+    [RelayCommand]
+    private async Task AddAdvanceReceiptEntryAsync()
+    {
+        if (OpenAdvanceReceiptEntry is null)
+            return;
+
+        await OpenAdvanceReceiptEntry();
+    }
 
     public void LoadAdvanceAccounts(
         IEnumerable<AdvanceAccountOption> accounts)

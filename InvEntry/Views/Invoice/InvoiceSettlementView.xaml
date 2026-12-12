@@ -358,6 +358,13 @@
                                 FontWeight="Bold"
                                 Command="{Binding AddQuickPaymentCommand}"
                                 CommandParameter="BANK" />
+                        <Button Content="Advance Receipt Entry…"
+                                Margin="8,0,0,0"
+                                Padding="8,3"
+                                FontSize="13"
+                                FontWeight="Bold"
+                                ToolTip="Record an advance or RD receipt for this customer, then use it in this settlement"
+                                Command="{Binding AddAdvanceReceiptEntryCommand}" />
                     </StackPanel>
                 </Grid>
 

@@ -67,6 +67,17 @@
                         <!-- Margin: Left,Top,Right,Bottom-->
                     </StackPanel>
                 </DataTemplate>
+
+                <!-- Field labels follow the theme (LabelBrush): light on dark themes. -->
+                <Style TargetType="dxlc:LayoutItem">
+                    <Setter Property="LabelStyle">
+                        <Setter.Value>
+                            <Style TargetType="dxlc:LayoutItemLabel">
+                                <Setter Property="Foreground" Value="{Binding LabelBrush}" />
+                            </Style>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
             </dxlc:LayoutControl.Resources>
             <dxlc:LayoutGroup Orientation="Vertical"
                               View="GroupBox"
@@ -244,7 +255,13 @@
                                       Height="42"
                                       FontSize="16"
                                       EditValue="{Binding Voucher.TransAmount}"
-                                      MaskType="Numeric" />
+                                      HorizontalContentAlignment="Right"
+                                      MaskType="Numeric"
+                                      Mask="c2"
+                                      MaskCulture="en-IN"
+                                      MaskUseAsDisplayFormat="True"
+                                      MaskShowPlaceHolders="False"
+                                      AllowNullInput="False" />
                     </dxlc:LayoutItem>
 
                     <dxlc:LayoutItem Label="Notes"

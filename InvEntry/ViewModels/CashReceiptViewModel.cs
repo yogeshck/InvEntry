@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevExpress.Mvvm;
+using DevExpress.Xpf.Core;
 using DevExpress.Xpf.Editors;
 using InvEntry.Contracts.Advances;
 using InvEntry.Contracts.Schemes;
@@ -15,6 +16,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 
 namespace InvEntry.ViewModels;
 
@@ -26,6 +28,15 @@ public partial class CashReceiptViewModel : ObservableObject
 
     [ObservableProperty]
     private string _customerPhoneNumber;
+
+    // Field-label colour: light on the dark DevExpress themes, dark on the light ones.
+    [ObservableProperty]
+    private Brush _labelBrush = Brushes.Black;
+
+    private static bool IsDarkThemeName(string? themeName) =>
+        themeName is not null &&
+        (themeName.Contains("Dark", StringComparison.OrdinalIgnoreCase) ||
+         themeName.Contains("Black", StringComparison.OrdinalIgnoreCase));
 
     [ObservableProperty]
     private string _selectedLedger;
@@ -145,6 +156,10 @@ public partial class CashReceiptViewModel : ObservableObject
         _invoiceService = invoiceService;
         _invoiceArReceiptService = invoiceArReceiptService;
 
+        LabelBrush = IsDarkThemeName(ApplicationThemeHelper.ApplicationThemeName)
+            ? Brushes.WhiteSmoke
+            : Brushes.Black;
+
         SetThisCompany();
         PopulateStateList();
         PopulateReferenceList();
@@ -217,6 +232,41 @@ public partial class CashReceiptViewModel : ObservableObject
     {
         if (args.NewValue is not string customerPhoneNumber) return;
 
+        await FetchCustomerByMobileAsync(customerPhoneNumber);
+    }
+
+    /// <summary>
+    /// Raised after an advance / RD receipt is saved. Lets a host window (for
+    /// example the invoice settlement popup) pick up the new receipt.
+    /// </summary>
+    public event Action<AdvanceReceiptResponse>? AdvanceReceiptSaved;
+
+    private AdvanceReceiptResponse? _lastSavedReceipt;
+
+    /// <summary>
+    /// Prepares an Advance Receipt for a customer opened from another screen
+    /// (the invoice settlement popup). The mobile number is pre-filled and the
+    /// customer is loaded, exactly as if it had been typed.
+    /// </summary>
+    public async Task PrepareForSettlementAsync(string? mobile)
+    {
+        ResetVoucher();
+        TransactionType = AdvanceReceiptType.AdvanceReceipt;
+
+        var number = mobile?.Trim();
+        if (string.IsNullOrEmpty(number))
+            return;
+
+        await FetchCustomerByMobileAsync(number);
+
+        // The TextEdit reports the value we set below as an edit; skip that
+        // second fetch. Same guard the RD lookup uses.
+        _mobileFilledFromRd = number;
+        CustomerPhoneNumber = number;
+    }
+
+    private async Task FetchCustomerByMobileAsync(string customerPhoneNumber)
+    {
         // The mobile number was filled in from an RD number lookup, which has
         // already loaded the customer and the scheme.
         if (_mobileFilledFromRd is not null &&
@@ -520,6 +570,7 @@ public partial class CashReceiptViewModel : ObservableObject
         Voucher.TransType = "Receipt";
         //Voucher.VoucherType = "Advance";  //hardcoded
         Voucher.TransDesc = string.Empty;
+        Voucher.TransAmount = 0M;   // shows as 0.00 in the amount field
 
         SelectedInv = null;
         VoucherTransDesc = string.Empty;
@@ -563,7 +614,15 @@ public partial class CashReceiptViewModel : ObservableObject
             // Voucher, advance ledger and balance are written by the server
             // in one transaction; LEDGERS_HEADER is no longer updated.
             if (await SaveAdvanceReceiptAsync())
+            {
+                var saved = _lastSavedReceipt;
+                _lastSavedReceipt = null;
+
                 ResetVoucher();
+
+                if (saved is not null)
+                    AdvanceReceiptSaved?.Invoke(saved);
+            }
 
             return;
         }
@@ -651,6 +710,7 @@ public partial class CashReceiptViewModel : ObservableObject
             var result = await _advanceAccountService.CreateReceipt(_pendingAdvanceReceipt);
 
             _pendingAdvanceReceipt = null;
+            _lastSavedReceipt = result;
             Voucher.GKey = result.VoucherGkey;
             Voucher.VoucherNbr = result.VoucherNbr;
 

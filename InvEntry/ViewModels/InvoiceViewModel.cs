@@ -23,6 +23,7 @@ using InvEntry.Store;
 using InvEntry.Utils;
 using InvEntry.Utils.Options;
 using InvEntry.ViewModels.Invoices;
+using InvEntry.Views;
 using InvEntry.Views.Invoice;
 using InvEntry.Views.Invoices;
 using Microsoft.Extensions.DependencyInjection;
@@ -1407,6 +1408,11 @@ public partial class InvoiceViewModel : ObservableObject
                 Owner = Application.Current.MainWindow
             };
 
+        // "Advance Receipt Entry" on the settlement form opens the cash receipt
+        // entry as a popup, pre-filled with this invoice's mobile number.
+        settlementViewModel.OpenAdvanceReceiptEntry =
+            () => OpenAdvanceReceiptEntryAsync(settlementViewModel, settlementView);
+
         var confirmed =
             settlementView.ShowDialog() == true;
 
@@ -1414,6 +1420,44 @@ public partial class InvoiceViewModel : ObservableObject
             ? settlementViewModel
             : null;
 
+    }
+
+    /// <summary>
+    /// Shows the cash receipt entry as an Advance Receipt popup over the settlement
+    /// form. When the receipt is saved the popup closes and the customer's advance
+    /// accounts are reloaded, so the new balance can be used straight away.
+    /// </summary>
+    private async Task OpenAdvanceReceiptEntryAsync(
+        InvoiceSettlementViewModel settlement,
+        Window owner)
+    {
+        var receiptViewModel =
+            ActivatorUtilities.CreateInstance<CashReceiptViewModel>(_serviceProvider);
+
+        var receiptWindow = new Window
+        {
+            Title = "Advance Receipt Entry",
+            Owner = owner,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            // The receipt layout is a 400 px column; fit the window to it and
+            // let the height follow the content, capped at the work area.
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            MaxHeight = SystemParameters.WorkArea.Height - 40,
+            Content = new CashReceiptView
+            {
+                DataContext = receiptViewModel
+            }
+        };
+
+        receiptViewModel.AdvanceReceiptSaved += _ => receiptWindow.Close();
+
+        await receiptViewModel.PrepareForSettlementAsync(settlement.CustomerMobile);
+
+        receiptWindow.ShowDialog();
+
+        settlement.LoadAdvanceAccounts(
+            await LoadAdvanceAccountOptionsAsync(Header.CustGkey));
     }
 
     /// <summary>
