@@ -128,6 +128,27 @@ public partial class MijmsContext
                 .IsRowVersion()
                 .IsConcurrencyToken()
                 .HasColumnName("ROW_VERSION");
+
+            // Declare the three foreign keys to the columns that already exist.
+            // Without these, EF adds shadow columns OrgCustomerGkey and
+            // MtblLedgerGkey (from the collections on OrgCustomer and MtblLedger)
+            // and every SELECT on this table fails with "Invalid column name".
+            entity.HasOne<OrgCustomer>()
+                .WithMany(p => p.CustomerAdvanceAccounts)
+                .HasForeignKey(d => d.CustGkey)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CUSTOMER_ADVANCE_ACCOUNT_CUSTOMER");
+
+            entity.HasOne<CustomerOrder>()
+                .WithMany(p => p.CustomerAdvanceAccounts)
+                .HasForeignKey(d => d.CustomerOrderGkey)
+                .HasConstraintName("FK_CUSTOMER_ADVANCE_ACCOUNT_ORDER");
+
+            entity.HasOne<MtblLedger>()
+                .WithMany(p => p.CustomerAdvanceAccounts)
+                .HasForeignKey(d => d.MtblLedgersGkey)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CUSTOMER_ADVANCE_ACCOUNT_LEDGER");
         });
 
         modelBuilder.Entity<SchemeEnrollment>(entity =>
@@ -226,6 +247,12 @@ public partial class MijmsContext
                 .HasForeignKey(d => d.AdvanceAccountGkey)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_ADVANCE_LEDGER_ACCOUNT");
+
+            // InvoiceHeader.AdvanceLedgers would otherwise look for a shadow
+            // column InvoiceHeaderGkey, which does not exist. The real column is INVOICE_GKEY.
+            entity.HasOne<InvoiceHeader>()
+                .WithMany(p => p.AdvanceLedgers)
+                .HasForeignKey(d => d.InvoiceGkey);
         });
 
         modelBuilder.Entity<SchemeInstallmentAllocation>(entity =>
@@ -281,6 +308,12 @@ public partial class MijmsContext
             entity.Property(e => e.ApprovedOn).HasColumnName("APPROVED_ON");
             entity.Property(e => e.CompletedOn).HasColumnName("COMPLETED_ON");
             entity.Property(e => e.CancelReason).HasMaxLength(250).IsUnicode(false).HasColumnName("CANCEL_REASON");
+
+            // Voucher.AdvanceClosures would otherwise look for a shadow column
+            // VoucherGkey, which does not exist. The real column is REFUND_VOUCHER_GKEY.
+            entity.HasOne<Voucher>()
+                .WithMany(p => p.AdvanceClosures)
+                .HasForeignKey(d => d.RefundVoucherGkey);
 
             entity.HasOne(d => d.AdvanceAccount).WithMany(p => p.Closures)
                 .HasForeignKey(d => d.AdvanceAccountGkey)
