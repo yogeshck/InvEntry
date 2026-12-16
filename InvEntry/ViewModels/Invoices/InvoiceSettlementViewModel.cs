@@ -339,6 +339,31 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     public ObservableCollection<InvoiceSettlementLine> Refunds { get; }
         = new();
 
+    /// <summary>
+    /// Rows shown in the single payment grid: receipts first, then refunds.
+    /// Rebuilt whenever Receipts or Refunds change; the rows are the same
+    /// objects, so edits made in the grid go straight to the source lists.
+    /// </summary>
+    public ObservableCollection<InvoiceSettlementLine> PaymentLines { get; }
+        = new();
+
+    private void RebuildPaymentLines()
+    {
+        PaymentLines.Clear();
+
+        foreach (var line in Receipts)
+        {
+            line.IsRefundLine = false;
+            PaymentLines.Add(line);
+        }
+
+        foreach (var line in Refunds)
+        {
+            line.IsRefundLine = true;
+            PaymentLines.Add(line);
+        }
+    }
+
     public InvoiceSettlementLine? ReceiptRequiringCompletion { get; private set; }
 
     public InvoiceSettlementLine? RefundRequiringCompletion { get; private set; }
@@ -473,12 +498,29 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     // =========================================================
 
     /// <summary>
-    /// Amount that must be explicitly refunded to customer.
+    /// Money paid back to the customer that the form must collect.
+    ///
+    /// Refund direction: the amount the shop owes the customer.
+    /// Otherwise: money received (cash, UPI, bank, advance / RD adjustment)
+    /// beyond what the invoice needs, returned as a refund.
     /// </summary>
     public decimal RefundPayable =>
         IsRefund
             ? Math.Abs(AmountAfterDiscount)
-            : 0M;
+            : ExcessReceived;
+
+    /// <summary>
+    /// Everything received or adjusted beyond the amount payable.
+    /// Zero when the invoice is short or exactly settled.
+    /// </summary>
+    public decimal ExcessReceived =>
+        Math.Max(0M, TotalSettlementApplied - ReceivableAmount);
+
+    /// <summary>
+    /// True when the form must show refund lines.
+    /// </summary>
+    public bool ShowRefund =>
+        RefundPayable > BalanceTolerance;
 
 
     public decimal TotalRefunded =>
@@ -497,12 +539,12 @@ public partial class InvoiceSettlementViewModel : ObservableObject
 
 
     public bool HasRefundShortfall =>
-        IsRefund &&
+        ShowRefund &&
         RefundBalance > BalanceTolerance;
 
 
     public bool HasRefundExcess =>
-        IsRefund &&
+        ShowRefund &&
         RefundBalance < -BalanceTolerance;
 
 
@@ -514,24 +556,14 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     {
         get
         {
-            if (IsFullyAdjusted)
-                return true;
+            // Any amount due back to the customer must be fully returned.
+            if (ShowRefund)
+                return Math.Abs(RefundBalance) <= BalanceTolerance;
 
             if (IsReceivable)
-            {
-                return Math.Abs(
-                           ReceivableBalance)
-                       <= BalanceTolerance;
-            }
+                return Math.Abs(ReceivableBalance) <= BalanceTolerance;
 
-            if (IsRefund)
-            {
-                return Math.Abs(
-                           RefundBalance)
-                       <= BalanceTolerance;
-            }
-
-            return false;
+            return true;
         }
     }
 
@@ -612,9 +644,21 @@ public partial class InvoiceSettlementViewModel : ObservableObject
         if (line is null)
             return;
 
-        Receipts.Remove(line);
-        if (ReferenceEquals(SelectedReceipt, line)) SelectedReceipt = null;
-        ReceiptRequiringCompletion = null;
+        if (line.IsRefundLine)
+        {
+            // A refund row the user removed stays removed; the excess is then
+            // shown as still to return until the user adds a refund row.
+            _suppressAutoRefund = true;
+            Refunds.Remove(line);
+            if (ReferenceEquals(SelectedReceipt, line)) SelectedReceipt = null;
+            RefundRequiringCompletion = null;
+        }
+        else
+        {
+            Receipts.Remove(line);
+            if (ReferenceEquals(SelectedReceipt, line)) SelectedReceipt = null;
+            ReceiptRequiringCompletion = null;
+        }
 
         Recalculate();
     }
@@ -623,6 +667,86 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     // Quick payment buttons use the same receipt collection and validation rules.
     [ObservableProperty]
     private InvoiceSettlementLine? selectedReceipt;
+
+    /// <summary>
+    /// F2: fills the balance still to collect into the selected receipt row
+    /// (or a new Cash row when none is selected).
+    /// </summary>
+    [RelayCommand]
+    private void FillRemaining()
+    {
+        if (!IsReceivable || ReceivableBalance <= BalanceTolerance)
+            return;
+
+        var remaining = ReceivableBalance;
+
+        // Only a receipt row can take the balance; refund rows never do.
+        var target = SelectedReceipt is { IsRefundLine: false }
+            ? SelectedReceipt
+            : null;
+
+        if (target is null)
+        {
+            AddQuickPayment("CASH");
+            target = SelectedReceipt is { IsRefundLine: false }
+                ? SelectedReceipt
+                : null;
+        }
+
+        if (target is null)
+            return;
+
+        target.Amount += remaining;
+        Recalculate();
+    }
+
+    /// <summary>
+    /// Total of the customer's advance (not RD) accounts that can still be used.
+    /// </summary>
+    public decimal AvailableAdvanceBalance =>
+        AdvanceAccounts
+            .Where(x => string.Equals(
+                x.SettlementMode,
+                "Advance Adj",
+                StringComparison.OrdinalIgnoreCase))
+            .Sum(x => x.BalanceAmount);
+
+    /// <summary>
+    /// Credit can be taken only for a balance the customer still owes.
+    /// </summary>
+    public bool CanUseCredit =>
+        IsReceivable &&
+        ReceivableBalance > BalanceTolerance;
+
+    /// <summary>
+    /// One plain sentence describing where the settlement stands.
+    /// </summary>
+    public string SettlementStatusText
+    {
+        get
+        {
+            if (ShowRefund)
+            {
+                if (RefundBalance > BalanceTolerance)
+                    return $"₹{RefundBalance:N2} still to return to customer";
+
+                if (RefundBalance < -BalanceTolerance)
+                    return $"Refund exceeds by ₹{-RefundBalance:N2}";
+
+                return "Refund fully allocated";
+            }
+
+            if (IsReceivable)
+            {
+                if (ReceivableBalance > BalanceTolerance)
+                    return $"₹{ReceivableBalance:N2} still to collect";
+
+                return "Settled in full";
+            }
+
+            return "Nothing to collect";
+        }
+    }
 
     [RelayCommand]
     private void AddQuickPayment(string? requestedMode)
@@ -705,6 +829,8 @@ public partial class InvoiceSettlementViewModel : ObservableObject
             var reference = PaymentReference(line);
             if (string.IsNullOrWhiteSpace(reference))
             {
+                // Point the user at the row that needs the reference.
+                ReceiptRequiringCompletion = line;
                 ValidationMessage = $"Enter a transaction/UTR or reference number for {line.PaymentMode}.";
                 return false;
             }
@@ -756,6 +882,67 @@ public partial class InvoiceSettlementViewModel : ObservableObject
 
     [ObservableProperty]
     private InvoiceSettlementLine? selectedRefund;
+
+    private bool _syncingExcessRefund;
+
+    // Set when the user removes a refund row, so the automatic line is not
+    // put back while the excess is still there. Cleared when no excess is left.
+    private bool _suppressAutoRefund;
+
+    /// <summary>
+    /// Keeps one automatic refund line equal to the excess received, in Cash.
+    /// The user can change its mode or amount; editing it turns it into an
+    /// ordinary refund line, which is then never resized automatically.
+    /// </summary>
+    private void SyncExcessRefund()
+    {
+        if (_syncingExcessRefund || IsRefund)
+            return;
+
+        _syncingExcessRefund = true;
+
+        try
+        {
+            var due = ExcessReceived;
+
+            if (due <= BalanceTolerance)
+            {
+                foreach (var auto in Refunds.Where(x => x.IsAutoRefund).ToList())
+                {
+                    Refunds.Remove(auto);
+                }
+
+                _suppressAutoRefund = false;
+                return;
+            }
+
+            if (Refunds.Count == 0)
+            {
+                if (_suppressAutoRefund)
+                    return;
+
+                Refunds.Add(new InvoiceSettlementLine
+                {
+                    PaymentMode = PaymentModes.FirstOrDefault(IsCashMode) ?? "Cash",
+                    Amount = due,
+                    IsAutoRefund = true
+                });
+
+                return;
+            }
+
+            if (Refunds.Count == 1 &&
+                Refunds[0].IsAutoRefund &&
+                Refunds[0].Amount != due)
+            {
+                Refunds[0].Amount = due;
+            }
+        }
+        finally
+        {
+            _syncingExcessRefund = false;
+        }
+    }
 
     [RelayCommand]
     private void RemoveRefund(
@@ -823,11 +1010,7 @@ public partial class InvoiceSettlementViewModel : ObservableObject
          *      Shop -> Customer
          */
 
-        if (IsReceivable)
-        {
-            Refunds.Clear();
-        }
-        else if (IsRefund)
+        if (IsRefund)
         {
             Receipts.Clear();
 
@@ -836,11 +1019,19 @@ public partial class InvoiceSettlementViewModel : ObservableObject
         }
         else
         {
-            Receipts.Clear();
-            Refunds.Clear();
+            // Receipts beyond the amount payable are returned as refunds,
+            // so they are kept. Refund lines stay only while there is an
+            // excess to return.
+            if (!IsReceivable)
+            {
+                UseCredit = false;
+                CreditAmount = 0M;
+            }
 
-            UseCredit = false;
-            CreditAmount = 0M;
+            if (ExcessReceived <= BalanceTolerance)
+            {
+                Refunds.Clear();
+            }
         }
 
         Recalculate();
@@ -857,6 +1048,7 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     {
         UnsubscribeOldItems(e);
         SubscribeNewItems(e);
+        RebuildPaymentLines();
 
         Recalculate();
     }
@@ -868,6 +1060,7 @@ public partial class InvoiceSettlementViewModel : ObservableObject
     {
         UnsubscribeOldItems(e);
         SubscribeNewItems(e);
+        RebuildPaymentLines();
 
         Recalculate();
     }
@@ -913,6 +1106,16 @@ public partial class InvoiceSettlementViewModel : ObservableObject
             e.PropertyName == nameof(InvoiceSettlementLine.PaymentMode))
         {
             ApplyAccountOptions(line);
+        }
+
+        // The user has taken over an automatic refund line.
+        if (!_syncingExcessRefund &&
+            sender is InvoiceSettlementLine edited &&
+            edited.IsAutoRefund &&
+            e.PropertyName is nameof(InvoiceSettlementLine.Amount)
+                or nameof(InvoiceSettlementLine.PaymentMode))
+        {
+            edited.IsAutoRefund = false;
         }
 
         Recalculate();
@@ -990,8 +1193,38 @@ public partial class InvoiceSettlementViewModel : ObservableObject
                !string.IsNullOrWhiteSpace(line.PaymentMode);
     }
 
+    /// <summary>
+    /// Adds one empty receipt row so the user can start typing at once.
+    /// Only for a receivable settlement; the row is dropped on finalise if
+    /// it is still empty.
+    /// </summary>
+    public void AddBlankReceiptLine()
+    {
+        if (!IsReceivable || Receipts.Count > 0)
+            return;
+
+        // The row starts in Cash, so typing the amount is enough.
+        Receipts.Add(new InvoiceSettlementLine
+        {
+            PaymentMode = PaymentModes.FirstOrDefault(IsCashMode) ?? "Cash"
+        });
+    }
+
+    private static bool IsBlankLine(InvoiceSettlementLine line) =>
+        (string.IsNullOrWhiteSpace(line.PaymentMode) || IsCashMode(line.PaymentMode)) &&
+        line.Amount == 0M &&
+        string.IsNullOrWhiteSpace(line.TransactionId) &&
+        string.IsNullOrWhiteSpace(line.OtherReference) &&
+        line.AdvanceAccountGkey is null;
+
     public bool ValidateForFinalise()
     {
+        // An untouched placeholder row is not a receipt.
+        foreach (var blank in Receipts.Where(IsBlankLine).ToList())
+        {
+            Receipts.Remove(blank);
+        }
+
         Recalculate();
 
         if (!TryValidateLinesForAddition(
@@ -1061,38 +1294,26 @@ public partial class InvoiceSettlementViewModel : ObservableObject
 
 
         // =====================================================
+        // REFUND LINES (both directions)
+        // =====================================================
+
+        if (!ValidateRefundLines())
+            return;
+
+        // =====================================================
         // FULLY ADJUSTED
         // =====================================================
+        //
+        // Anything received here is excess and is returned through the
+        // refund lines validated above.
 
         if (IsFullyAdjusted)
         {
-            /*
-             * If Discount itself has reduced the balance to zero,
-             * there must not be any additional receipt/credit/refund.
-             */
-
-            if (TotalReceived > BalanceTolerance)
-            {
-                ValidationMessage =
-                    "Receipt is not required because the invoice is fully adjusted.";
-
-                return;
-            }
-
             if (EffectiveCreditAmount >
                 BalanceTolerance)
             {
                 ValidationMessage =
                     "Credit is not required because the invoice is fully adjusted.";
-
-                return;
-            }
-
-            if (TotalRefunded >
-                BalanceTolerance)
-            {
-                ValidationMessage =
-                    "Refund is not required because the invoice is fully adjusted.";
 
                 return;
             }
@@ -1150,21 +1371,8 @@ public partial class InvoiceSettlementViewModel : ObservableObject
             }
 
 
-            if (HasReceiptExcess)
-            {
-                ValidationMessage =
-                    $"Receipt exceeds the amount receivable by " +
-                    $"{Math.Abs(ReceivableBalance):N2}.";
-
-                if (SettlementAdvanceAdjustment > 0M)
-                {
-                    ValidationMessage +=
-                        " Adjust only the invoice amount; leftover advance can be refunded after finalising.";
-                }
-
-                return;
-            }
-
+            // Excess over the amount payable is returned through refund
+            // lines, which ValidateRefundLines has already checked.
 
             if (HasReceivableShortfall)
             {
@@ -1184,50 +1392,84 @@ public partial class InvoiceSettlementViewModel : ObservableObject
         // SHOP OWES CUSTOMER
         // =====================================================
 
-        if (IsRefund)
+        // =====================================================
+        // SHOP OWES CUSTOMER
+        // =====================================================
+        //
+        // Refund lines were validated above. Receipts are not allowed
+        // in this direction.
+
+        if (IsRefund && Receipts.Count > 0)
         {
-            if (Refunds.Any(
-                    x => x.Amount <= 0M))
-            {
-                ValidationMessage =
-                    "Refund amount must be greater than zero.";
+            ValidationMessage =
+                "Receipts are not allowed when a refund is due to the customer.";
 
-                return;
-            }
-
-
-            if (Refunds.Any(x =>
-                    string.IsNullOrWhiteSpace(
-                        x.PaymentMode)))
-            {
-                ValidationMessage =
-                    "Please select a refund mode.";
-
-                return;
-            }
-
-
-            if (HasRefundExcess)
-            {
-                ValidationMessage =
-                    $"Refund exceeds the amount payable by " +
-                    $"{Math.Abs(RefundBalance):N2}.";
-
-                return;
-            }
-
-
-            if (HasRefundShortfall)
-            {
-                ValidationMessage =
-                    $"Refund amount {RefundBalance:N2} is still payable.";
-
-                return;
-            }
-
-
-            ValidationMessage = null;
+            return;
         }
+
+        ValidationMessage = null;
+    }
+
+    /// <summary>
+    /// Checks the refund lines against the amount that has to be returned
+    /// (RefundPayable). Sets ValidationMessage and returns false on the
+    /// first problem.
+    /// </summary>
+    private bool ValidateRefundLines()
+    {
+        if (Refunds.Any(x => x.Amount <= 0M))
+        {
+            ValidationMessage = "Refund amount must be greater than zero.";
+            return false;
+        }
+
+        if (Refunds.Any(x => string.IsNullOrWhiteSpace(x.PaymentMode)))
+        {
+            ValidationMessage = "Please select a refund mode.";
+            return false;
+        }
+
+        if (Refunds.Any(x => IsAdjustmentMode(x.PaymentMode)))
+        {
+            ValidationMessage =
+                "A refund cannot be paid into an advance or RD account. Choose Cash or another payment mode.";
+            return false;
+        }
+
+        if (!ShowRefund)
+        {
+            if (TotalRefunded > BalanceTolerance)
+            {
+                ValidationMessage =
+                    "Refund is not required because no amount is received in excess.";
+                return false;
+            }
+
+            return true;
+        }
+
+        if (EffectiveCreditAmount > BalanceTolerance)
+        {
+            ValidationMessage =
+                "Credit cannot be used together with a refund. Remove the credit or reduce the receipt.";
+            return false;
+        }
+
+        if (HasRefundExcess)
+        {
+            ValidationMessage =
+                $"Refund exceeds the amount to return by ₹{Math.Abs(RefundBalance):N2}.";
+            return false;
+        }
+
+        if (HasRefundShortfall)
+        {
+            ValidationMessage =
+                $"₹{RefundBalance:N2} is still to be returned to the customer.";
+            return false;
+        }
+
+        return true;
     }
 
 
@@ -1237,6 +1479,8 @@ public partial class InvoiceSettlementViewModel : ObservableObject
 
     private void Recalculate()
     {
+        SyncExcessRefund();
+
         // -----------------------------------------------------
         // Discount
         // -----------------------------------------------------
@@ -1306,6 +1550,21 @@ public partial class InvoiceSettlementViewModel : ObservableObject
 
         OnPropertyChanged(
             nameof(RefundPayable));
+
+        OnPropertyChanged(
+            nameof(ExcessReceived));
+
+        OnPropertyChanged(
+            nameof(AvailableAdvanceBalance));
+
+        OnPropertyChanged(
+            nameof(CanUseCredit));
+
+        OnPropertyChanged(
+            nameof(SettlementStatusText));
+
+        OnPropertyChanged(
+            nameof(ShowRefund));
 
         OnPropertyChanged(
             nameof(TotalRefunded));

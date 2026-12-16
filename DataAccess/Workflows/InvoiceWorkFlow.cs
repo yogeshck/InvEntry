@@ -2171,6 +2171,15 @@ public sealed class InvoiceWorkflow : IInvoiceWorkflow
             }
 
 
+            if (request.Refunds?.Any(
+                    x => IsAdjustmentMode(x.PaymentMode)) == true)
+            {
+                throw new InvalidOperationException(
+                    "A refund cannot be paid into an advance or RD account. " +
+                    "Choose Cash or another payment mode.");
+            }
+
+
             // =========================================================
             // RECEIVABLE
             // =========================================================
@@ -2188,17 +2197,21 @@ public sealed class InvoiceWorkflow : IInvoiceWorkflow
 
             if (netSettlementAmount > settlementTolerance)
             {
-                if (refundAmount > settlementTolerance)
+                // Money received beyond the amount payable is returned as
+                // refund lines. Credit and refund never combine.
+                if (refundAmount > settlementTolerance &&
+                    creditAmount > settlementTolerance)
                 {
                     throw new InvalidOperationException(
-                        "Refunds are not allowed when the customer owes the shop.");
+                        "Credit cannot be used together with a refund.");
                 }
 
 
                 var settledAmount =
                     receiptAmount
                     + adjustmentAmount
-                    + creditAmount;
+                    + creditAmount
+                    - refundAmount;
 
 
                 var difference =
@@ -2215,6 +2228,7 @@ public sealed class InvoiceWorkflow : IInvoiceWorkflow
                         $"Advance Adj: ₹{advanceAdjustmentAmount:N2}, " +
                         $"RD Adj: ₹{rdAdjustmentAmount:N2}, " +
                         $"Credit: ₹{creditAmount:N2}, " +
+                        $"Refunded: ₹{refundAmount:N2}, " +
                         $"Difference: ₹{difference:N2}.");
                 }
             }
@@ -2310,14 +2324,24 @@ public sealed class InvoiceWorkflow : IInvoiceWorkflow
 
             else
             {
-                if (receiptAmount > settlementTolerance ||
-                    adjustmentAmount > settlementTolerance ||
-                    refundAmount > settlementTolerance ||
-                    creditAmount > settlementTolerance)
+                // Nothing is payable. Anything received is excess and must
+                // be returned in full as refund; credit is never allowed.
+                if (creditAmount > settlementTolerance)
                 {
                     throw new InvalidOperationException(
-                        "No receipt, adjustment, refund or credit is allowed " +
-                        "because the invoice is fully adjusted.");
+                        "Credit is not allowed because the invoice is fully adjusted.");
+                }
+
+                var excessReceived =
+                    receiptAmount
+                    + adjustmentAmount;
+
+                if (Math.Abs(excessReceived - refundAmount) > settlementTolerance)
+                {
+                    throw new InvalidOperationException(
+                        $"The invoice is fully adjusted. Amount received " +
+                        $"₹{excessReceived:N2} must be returned in full as refund; " +
+                        $"refund entered: ₹{refundAmount:N2}.");
                 }
             }
 

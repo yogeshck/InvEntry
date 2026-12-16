@@ -1401,6 +1401,9 @@ public partial class InvoiceViewModel : ObservableObject
         settlementViewModel.LoadAdvanceAccounts(
             await LoadAdvanceAccountOptionsAsync(Header.CustGkey));
 
+        // Start with one empty receipt row, ready for typing.
+        settlementViewModel.AddBlankReceiptLine();
+
         var settlementView =
             new InvoiceSettlementView(
                 settlementViewModel)

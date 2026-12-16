@@ -1,4 +1,4 @@
-﻿using DevExpress.Xpf.Core;
+using DevExpress.Xpf.Core;
 using InvEntry.ViewModels.Invoices;
 using System.Windows;
 
@@ -28,7 +28,7 @@ namespace InvEntry.Views.Invoice
             if (DataContext is not InvoiceSettlementViewModel vm)
                 return;
 
-            if (!TryCommitSettlementGridEdit())
+            if (!ReceiptTableView.CommitEditing())
                 return;
 
             if (!vm.ValidateForFinalise())
@@ -59,12 +59,13 @@ namespace InvEntry.Views.Invoice
             }
         }
 
+        // Refund rows live in the same payment grid as receipts.
         private void AddRefund_Click(
             object sender,
             RoutedEventArgs e)
         {
             if (DataContext is not InvoiceSettlementViewModel vm ||
-                !RefundTableView.CommitEditing())
+                !ReceiptTableView.CommitEditing())
             {
                 return;
             }
@@ -73,38 +74,21 @@ namespace InvEntry.Views.Invoice
 
             if (vm.RefundRequiringCompletion is not null)
             {
-                RefundGrid.CurrentItem = vm.RefundRequiringCompletion;
-                RefundGrid.Focus();
+                ReceiptGrid.CurrentItem = vm.RefundRequiringCompletion;
+                ReceiptGrid.Focus();
             }
-        }
-
-        private bool TryCommitSettlementGridEdit()
-        {
-            return ReceiptTableView.CommitEditing() &&
-                   RefundTableView.CommitEditing();
         }
 
         private void FocusIncompleteLine(
             InvoiceSettlementViewModel vm)
         {
-            if (vm.ReceiptRequiringCompletion is not null)
+            var line = vm.ReceiptRequiringCompletion ?? vm.RefundRequiringCompletion;
+
+            if (line is not null)
             {
-                ReceiptGrid.CurrentItem = vm.ReceiptRequiringCompletion;
+                ReceiptGrid.CurrentItem = line;
                 ReceiptGrid.Focus();
             }
-            else if (vm.RefundRequiringCompletion is not null)
-            {
-                RefundGrid.CurrentItem = vm.RefundRequiringCompletion;
-                RefundGrid.Focus();
-            }
         }
-
     }
 }
-
-
-
-
-
-
-

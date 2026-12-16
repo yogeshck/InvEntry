@@ -68,7 +68,7 @@ public sealed class InvoiceSettlementPaymentValidationTests
     {
         var model = Settlement();
         model.Receipts.Add(new() { PaymentMode = "Cash", Amount = 40 });
-        model.Receipts.Add(new() { PaymentMode = "Bank", Amount = 60 });
+        model.Receipts.Add(new() { PaymentMode = "Bank", Amount = 60, TransactionId = "UTR-TEST-60" });
 
         model.AddReceiptCommand.Execute(null);
 

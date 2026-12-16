@@ -362,3 +362,4 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /InvEntry/Reports/InvoicePrint.cs
+/DataAccess/MIGRATION_PLAN_GO_POSTGRES.md

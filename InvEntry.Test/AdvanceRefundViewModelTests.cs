@@ -202,6 +202,9 @@ public sealed class AdvanceRefundViewModelTests
 
     private sealed class FakeReferences : IMtblReferencesService
     {
+        public Task<IEnumerable<MtblReference>> GetAllReferences() =>
+            Task.FromResult<IEnumerable<MtblReference>>(Array.Empty<MtblReference>());
+
         public Task<IEnumerable<MtblReference>> GetReferenceList(string refName) =>
             Task.FromResult<IEnumerable<MtblReference>>(new[]
             {

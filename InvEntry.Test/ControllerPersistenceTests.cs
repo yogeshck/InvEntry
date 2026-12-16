@@ -138,18 +138,17 @@ public class ControllerPersistenceTests
     {
         string db = Guid.NewGuid().ToString();
 
-        int gkey;
+        var item = new MtblReference { RefName = "PAYMENT_MODE", RefCode = "UPI", RefValue = "UPI" };
         using (var context = new TestMijmsContext(db))
-        {
-            var created = await NewMtblReferenceController(context).Post(new MtblReference { RefName = "PAYMENT_MODE", RefCode = "UPI", RefValue = "UPI" });
-            gkey = created.Gkey;
-        }
+            await NewMtblReferenceController(context).Post(item);
+
+        int gkey = item.Gkey;
 
         using (var context = new TestMijmsContext(db))
             await NewMtblReferenceController(context).Put(new MtblReference { Gkey = gkey, RefName = "PAYMENT_MODE", RefCode = "UPI", RefValue = "UPI / GPay" });
 
         using var verify = new TestMijmsContext(db);
-        Assert.That(new MtblReferenceController(new RepositoryBase<MtblReference>(verify), new UnitOfWork(verify))
+        Assert.That(NewMtblReferenceController(verify)
                         .Get("PAYMENT_MODE", "UPI")?.RefValue,
                     Is.EqualTo("UPI / GPay"));
     }
@@ -196,7 +195,7 @@ public class ControllerPersistenceTests
         new(new RepositoryBase<EstimateLine>(context), new UnitOfWork(context));
 
     private static MtblReferenceController NewMtblReferenceController(MijmsContext context) =>
-        new(new RepositoryBase<MtblReference>(context), new UnitOfWork(context));
+        new(new RepositoryBase<MtblReference>(context), new UnitOfWork(context), context);
 
     private static VoucherTypeController NewVoucherTypeController(MijmsContext context) =>
         new(new RepositoryBase<VoucherType>(context), new UnitOfWork(context));

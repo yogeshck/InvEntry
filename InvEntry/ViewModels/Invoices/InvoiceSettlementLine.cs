@@ -76,4 +76,37 @@ public partial class InvoiceSettlementLine : ObservableObject
     /// </summary>
     [ObservableProperty]
     private string? otherReference;
+
+    /// <summary>
+    /// True for the refund line created automatically for money received in
+    /// excess. Cleared when the user edits its amount or mode.
+    /// </summary>
+    [ObservableProperty]
+    private bool isAutoRefund;
+
+    /// <summary>
+    /// True when this row is a refund paid to the customer, false for a receipt.
+    /// Set by the view model, which shows both in one payment grid.
+    /// </summary>
+    [ObservableProperty]
+    private bool isRefundLine;
+
+    partial void OnIsRefundLineChanged(bool value) =>
+        OnPropertyChanged(nameof(Direction));
+
+    partial void OnPaymentModeChanged(string? value) =>
+        OnPropertyChanged(nameof(IsAccountLine));
+
+    /// <summary>
+    /// "Received" or "Refund", shown in the payment grid.
+    /// </summary>
+    public string Direction =>
+        IsRefundLine ? "Refund" : "Received";
+
+    /// <summary>
+    /// Only Advance Adj and RD Adj rows use an advance / RD account.
+    /// </summary>
+    public bool IsAccountLine =>
+        string.Equals(PaymentMode?.Trim(), "Advance Adj", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(PaymentMode?.Trim(), "RD Adj", StringComparison.OrdinalIgnoreCase);
 }
