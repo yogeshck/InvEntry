@@ -777,13 +777,15 @@
                                                            BarItemDisplayMode="ContentAndGlyph" />
                                         <dxb:BarItemSeparator />
                                         <dxb:BarButtonItem Glyph="{dx:DXImage 'Images/Actions/Cancel_32x32.png'}"
-                                                           Command="{Binding DeleteRowsCommand}"
+                                                           Command="{Binding DeleteOldMetalRowCommand}"
+                                                           CommandParameter="{Binding SelectedOldMetalRow}"
                                                            GlyphSize="Large"
                                                            Content="Delete"
                                                            GlyphAlignment="Right" />
                                     </dxb:Bar>
                                 </dxb:BarManager.Bars>
                                 <dxg:GridControl ItemsSource="{Binding Header.OldMetalTransactions}"
+                                                 SelectedItem="{Binding SelectedOldMetalRow, Mode=TwoWay}"
                                                  DeleteKeyBehavior="DeleteFocusedRow"
                                                  Height="280"
                                                  MinHeight="0"
@@ -865,8 +867,8 @@
                                                                        PassEventArgsToCommand="True" />
                                             </dxmvvm:Interaction.Behaviors>
                                             <dxg:TableView.RowCellMenuCustomizations>
-                                                <dxb:BarButtonItem CommandParameter="{Binding Row.Row}"
-                                                                   Command="{Binding DataContext.DeleteSingleRowCommand, RelativeSource={RelativeSource AncestorType=dxg:GridControl}}"
+                                                <dxb:BarButtonItem CommandParameter="{Binding Row}"
+                                                                   Command="{Binding DataContext.DeleteOldMetalRowCommand, RelativeSource={RelativeSource AncestorType=dxg:GridControl}}"
                                                                    Glyph="{dx:DXImage 'Images/Edit/Delete_32x32.png'}"
                                                                    Content="Delete Row" />
                                             </dxg:TableView.RowCellMenuCustomizations>

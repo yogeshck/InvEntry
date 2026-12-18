@@ -1720,6 +1720,19 @@ public partial class InvoiceViewModel : ObservableObject
         if (!TryValidateResolvedCustomer())
             return;
 
+        RemoveEmptyOldMetalRows();
+
+        if (!TryValidateOldMetalLines(out var oldMetalFinaliseMessage))
+        {
+            _messageBoxService.ShowMessage(
+                oldMetalFinaliseMessage,
+                "Old Metal Validation",
+                MessageButton.OK,
+                MessageIcon.Warning);
+
+            return;
+        }
+
         if (!TryValidateInvoiceLines(out var lineValidationMessage))
         {
             _messageBoxService.ShowMessage(
@@ -2121,6 +2134,18 @@ public partial class InvoiceViewModel : ObservableObject
                 _messageBoxService.ShowMessage(
                     lineValidationMessage,
                     "Invoice Item Validation",
+                    MessageButton.OK,
+                    MessageIcon.Warning);
+                return;
+            }
+
+            RemoveEmptyOldMetalRows();
+
+            if (!TryValidateOldMetalLines(out var oldMetalValidationMessage))
+            {
+                _messageBoxService.ShowMessage(
+                    oldMetalValidationMessage,
+                    "Old Metal Validation",
                     MessageButton.OK,
                     MessageIcon.Warning);
                 return;
@@ -2803,6 +2828,20 @@ public partial class InvoiceViewModel : ObservableObject
             invalidLines.Select(result => result.Message));
 
         return invalidLines.Count == 0;
+    }
+
+    private bool TryValidateOldMetalLines(out string message)
+    {
+        var invalidRows = (Header?.OldMetalTransactions ?? [])
+            .Select((row, index) => new { Row = index + 1, Item = row })
+            .Where(x => string.IsNullOrWhiteSpace(x.Item.ProductId) ||
+                        x.Item.GrossWeight.GetValueOrDefault() <= 0)
+            .Select(x => $"Old metal row {x.Row}: select the metal product and enter the gross weight, or remove the row.")
+            .ToList();
+
+        message = string.Join(Environment.NewLine, invalidRows);
+
+        return invalidRows.Count == 0;
     }
 
 
@@ -3516,6 +3555,56 @@ public partial class InvoiceViewModel : ObservableObject
     private bool CanDeleteSingleRow(InvoiceLine line)
     {
         return line is not null && Header.Lines.IndexOf(line) > -1;
+    }
+
+    [ObservableProperty]
+    private OldMetalTransaction _selectedOldMetalRow;
+
+    [RelayCommand(CanExecute = nameof(CanDeleteOldMetalRow))]
+    private void DeleteOldMetalRow(OldMetalTransaction row)
+    {
+        var result = _messageBoxService.ShowMessage("Delete this old metal row?", "Delete Row", MessageButton.YesNo, MessageIcon.Question, MessageResult.No);
+
+        if (result == MessageResult.No)
+            return;
+
+        Header.OldMetalTransactions.Remove(row);
+        SelectedOldMetalRow = null;
+
+        MarkDraftAsModified();
+    }
+
+    private bool CanDeleteOldMetalRow(OldMetalTransaction row)
+    {
+        return row is not null && Header?.OldMetalTransactions?.Contains(row) == true;
+    }
+
+    // A row the user added with the plus icon but never filled in.
+    private static bool IsEmptyOldMetalRow(OldMetalTransaction row)
+    {
+        return string.IsNullOrWhiteSpace(row.ProductId) &&
+               row.GrossWeight.GetValueOrDefault() == 0 &&
+               row.StoneWeight.GetValueOrDefault() == 0 &&
+               row.WastageWeight.GetValueOrDefault() == 0 &&
+               row.NetWeight.GetValueOrDefault() == 0 &&
+               row.TransactedRate.GetValueOrDefault() == 0 &&
+               row.FinalPurchasePrice.GetValueOrDefault() == 0;
+    }
+
+    private void RemoveEmptyOldMetalRows()
+    {
+        if (Header?.OldMetalTransactions is null)
+            return;
+
+        var emptyRows = Header.OldMetalTransactions
+            .Where(IsEmptyOldMetalRow)
+            .ToList();
+
+        foreach (var row in emptyRows)
+            Header.OldMetalTransactions.Remove(row);
+
+        if (emptyRows.Count > 0)
+            SelectedOldMetalRow = null;
     }
 
     private void SetHeader()

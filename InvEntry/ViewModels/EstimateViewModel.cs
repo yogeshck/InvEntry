@@ -819,6 +819,11 @@ public partial class EstimateViewModel: ObservableObject
             return;
         }
 
+        RemoveEmptyOldMetalRows();
+
+        if (!TryValidateOldMetalLines())
+            return;
+
         if (createCustomer)
         {
             Buyer = await _customerService.CreateCustomer(Buyer);
@@ -1561,6 +1566,77 @@ public partial class EstimateViewModel: ObservableObject
     private bool CanDeleteSingleRow(EstimateLine line)
     {
         return line is not null && Header.Lines.IndexOf(line) > -1;
+    }
+
+    [ObservableProperty]
+    private OldMetalTransaction _selectedOldMetalRow;
+
+    [RelayCommand(CanExecute = nameof(CanDeleteOldMetalRow))]
+    private void DeleteOldMetalRow(OldMetalTransaction row)
+    {
+        var result = _messageBoxService.ShowMessage("Delete this old metal row?", "Delete Row", MessageButton.YesNo, MessageIcon.Question, MessageResult.No);
+
+        if (result == MessageResult.No)
+            return;
+
+        Header.OldMetalTransactions.Remove(row);
+        SelectedOldMetalRow = null;
+    }
+
+    private bool CanDeleteOldMetalRow(OldMetalTransaction row)
+    {
+        return row is not null && Header?.OldMetalTransactions?.Contains(row) == true;
+    }
+
+    // A row added with the plus icon but never filled in.
+    private static bool IsEmptyOldMetalRow(OldMetalTransaction row)
+    {
+        return string.IsNullOrWhiteSpace(row.Metal) &&
+               row.GrossWeight.GetValueOrDefault() == 0 &&
+               row.StoneWeight.GetValueOrDefault() == 0 &&
+               row.WastageWeight.GetValueOrDefault() == 0 &&
+               row.NetWeight.GetValueOrDefault() == 0 &&
+               row.TransactedRate.GetValueOrDefault() == 0 &&
+               row.FinalPurchasePrice.GetValueOrDefault() == 0;
+    }
+
+    private void RemoveEmptyOldMetalRows()
+    {
+        if (Header?.OldMetalTransactions is null)
+            return;
+
+        var emptyRows = Header.OldMetalTransactions
+            .Where(IsEmptyOldMetalRow)
+            .ToList();
+
+        foreach (var row in emptyRows)
+            Header.OldMetalTransactions.Remove(row);
+
+        if (emptyRows.Count > 0)
+            SelectedOldMetalRow = null;
+    }
+
+    // Returns false (and shows the message) if any old metal row has weight or
+    // price but no metal selected, or has no gross weight.
+    private bool TryValidateOldMetalLines()
+    {
+        var invalidRows = (Header?.OldMetalTransactions ?? [])
+            .Select((row, index) => new { Row = index + 1, Item = row })
+            .Where(x => string.IsNullOrWhiteSpace(x.Item.Metal) ||
+                        x.Item.GrossWeight.GetValueOrDefault() <= 0)
+            .Select(x => $"Old metal row {x.Row}: select the metal and enter the gross weight, or remove the row.")
+            .ToList();
+
+        if (invalidRows.Count == 0)
+            return true;
+
+        _messageBoxService.ShowMessage(
+            string.Join(Environment.NewLine, invalidRows),
+            "Old Metal Validation",
+            MessageButton.OK,
+            MessageIcon.Warning);
+
+        return false;
     }
 
     private void SetHeader()
